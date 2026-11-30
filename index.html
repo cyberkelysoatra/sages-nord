@@ -47,7 +47,7 @@
 (function () {
   var S = location.search, m = new URLSearchParams(S).get('mode');
   if (m === 'form' || m === 'commission') location.replace('formulaire.html' + S);
-  else if (m === 'vote') location.replace('vote.html' + S);
+  else if (m === 'vote' || m === 'saisie') location.replace('vote.html' + S);
   else if (m === 'gestion' || m === 'rapport') location.replace('https://script.google.com/macros/s/AKfycbxGKtajIJ_JdQVj3lUkEQ-B45B77ALVGIwWeXmvsM8JY3aAY-RjAVPIrzPR1WW754Du/exec' + S);
 })();
 </script>
@@ -127,18 +127,37 @@
   ul.liste li { margin:5px 0; }
   ul.liste small { display:block; color:var(--gris); font-size:13px; }
   .petit { color:var(--gris); font-size:14px; }
+  .chrono { list-style:none; margin:8px 0 4px; padding:0; }
+  .chrono li { position:relative; padding:0 0 14px 34px; }
+  .chrono li:before { content:''; position:absolute; left:11px; top:22px; bottom:0; width:2px; background:#d3d9e6; }
+  .chrono li:last-child:before { display:none; }
+  .chrono .pt { position:absolute; left:0; top:2px; width:24px; height:24px; border-radius:50%; background:#e3e7ef; border:3px solid #e3e7ef; }
+  .chrono li.cours .pt { background:#fff; border-color:var(--vert); box-shadow:0 0 0 4px #cfe9d9; }
+  .chrono li.fait .pt { background:var(--vert); border-color:var(--vert); }
+  .chrono b { display:block; }
+  .chrono p { margin:2px 0 0; font-size:15px; color:#2b303b; }
+  .badge { display:inline-block; font-size:12px; font-weight:bold; padding:2px 8px; border-radius:10px; margin-left:6px; background:var(--vert); color:#fff; vertical-align:middle; }
+  .badge.gris { background:#8a93a6; }
+  table.tab td.n { text-align:right; white-space:nowrap; }
+  .pastille { display:inline-block; padding:1px 7px; border-radius:9px; font-size:12px; font-weight:bold; }
+  .pastille.sig { background:#e6f4ec; color:var(--vert); }
+  .pastille.prov { background:#fff6dc; color:#7a5a00; }
+  .pastille.non { background:#eef0f5; color:var(--gris); }
 </style>
 <main>
   <h2 data-t="acc_h"></h2>
   <div class="etapes" id="etapes"></div>
   <div class="carte" id="explication"></div>
   <div class="carte" id="action"></div>
-  <div class="carte">
+  <div class="carte" id="calendrier"></div>
+  <div class="carte" id="mon-district">
     <h3 data-t="dist_h"></h3>
     <p class="aide" data-t="dist_aide"></p>
     <select id="choix_district"></select>
+    <div id="dist_chiffres"></div>
     <div id="fiche_out"></div>
   </div>
+  <div class="carte" id="participation"></div>
   <p class="petit" data-t="note"></p>
 </main>
 <script>
@@ -181,12 +200,47 @@ var T = {
   e2: { mg: "2. Faritra", fr: "2. Région" },
   e3: { mg: "3. Fivoriana lehibe, 9 ka hatramin'ny 12 Desambra", fr: "3. Grand rassemblement, du 9 au 12 décembre" },
   exp_district: {
-    mg: "Dingana ankehitriny: ny Distrika. Mivory ny Distrika tsirairay, mameno ny taratasy fandraisana anjara ary manao sonia izany. Raha te hanome hevitra ianao, fenoy ny taratasy fanontaniana amin'ny bokotra maitso lehibe etsy ambany. Avy eo jereo etsy ambany izay noraisin'ny Distrikanao.",
-    fr: "Étape en cours : les Districts. Chaque District se réunit, remplit sa fiche de contribution et la fait signer. Pour donner votre avis, remplissez le questionnaire avec le gros bouton vert ci-dessous. Ensuite, regardez plus bas ce que votre District a retenu."
+    mg: "Dingana ankehitriny: ny Distrika. Mivory ny Distrika tsirairay, mameno ny taratasy fandraisana anjara ary manao sonia izany. Raha te hanome hevitra ianao, fenoy ny taratasy fanontaniana amin'ny bokotra maitso lehibe etsy ambany: rehefa vita dia hitanao eto ny fandraisana anjara sy izay noraisin'ny Distrikanao.",
+    fr: "Étape en cours : les Districts. Chaque District se réunit, remplit sa fiche de contribution et la fait signer. Pour donner votre avis, remplissez le questionnaire avec le gros bouton vert ci-dessous. Une fois fini, vous voyez ici la participation et ce que votre District a retenu."
   },
   exp_region: {
     mg: "Dingana ankehitriny: ny Faritra. Misokatra ho an'ny rehetra ao amin'ny faritany Antsiranana, Mahajanga ary Toamasina ny fifidianana: mifidiana ao amin'ireo soso-kevitry ny Distrika, izay tohanao indrindra. Tsy mila kaody; ampidiro ny anaranao sy ny laharan-telefaoninao, hojerena ny toerana misy anao. Manomana ny adihevitra ao amin'ny Faritra ity fifidianana ity; tsy fanapahan-kevitra ofisialy.",
     fr: "Étape en cours : la Région. Le vote est ouvert à toute personne se trouvant dans les provinces d'Antsiranana, de Mahajanga et de Toamasina : choisissez, parmi les propositions des Districts, celles que vous soutenez le plus. Aucun code n'est nécessaire ; indiquez votre nom et votre numéro de téléphone, votre position est vérifiée. Ce choix prépare le débat régional ; ce n'est pas une décision officielle."
+  },
+  cal_h: { mg: "Ny hitranga manaraka", fr: "Ce qui va se passer" },
+  cal_a: { mg: "Ankehitriny: ny hevitry ny Distrika", fr: "Maintenant : les avis des Districts" },
+  cal_a_t: { mg: "Manao fivoriana ny Distrika tsirairay ary mameno ny taratasy fandraisana anjara. Azon'ny tsirairay atao ihany koa ny manome hevitra an-tserasera: tafiditra ao amin'ny Distrikanao ny valinao.", fr: "Chaque District réunit ses Sages et remplit sa fiche de contribution. Chacun peut aussi donner son avis en ligne : vos réponses comptent dans votre District." },
+  cal_b: { mg: "2 Desambra: ny fifidianana ao amin'ny Faritra", fr: "2 décembre : le vote de la Région" },
+  cal_b_t: { mg: "Ny Distrika rehetra ao amin'ny Faritra dia mampitambatra ny feony. Mifidy ny olona tsirairay amin'ireo soso-kevitra noraisin'ny Distrika. Hivoaka ny fironana ho an'ny Faritra.", fr: "Tous les Districts de la Région mettent leurs voix en commun. Chaque personne choisit parmi les propositions retenues par les Districts. Cette journée fait ressortir l'orientation de la Région." },
+  cal_c: { mg: "Aorian'ny 2 Desambra: ny fehin-kevitry ny Faritra", fr: "Après le 2 décembre : la synthèse de la Région" },
+  cal_c_t: { mg: "Havoaka eto ny fehin-kevitry ny Faritra rehefa nankatoavin'ny komity, ka hitan'ny rehetra izay hasehon'ny Faritra. Mitovy izany ny ataon'ny Faritra hafa.", fr: "La synthèse de la Région est publiée ici, après validation du comité : chacun voit ce que la Région va présenter. Les autres Régions font de même de leur côté." },
+  cal_d: { mg: "9 Desambra: ny Fivoriambe lehibe", fr: "9 décembre : le Grand rassemblement" },
+  cal_d_t: { mg: "Ny Faritra tsirairay dia manolotra ny fehin-kevitra ao amin'ny Fivoriambe lehibe ny Raiamandreny, any Antsiranana, 9 ka hatramin'ny 12 Desambra.", fr: "Chaque Région présente sa synthèse au Grand rassemblement des Sages, à Diego-Suarez, du 9 au 12 décembre." },
+  cal_note: { mg: "Ny taratasy voasonian'ny Distrika no manan-kery ofisialy. Ny an-tserasera dia manitatra ny fandraisana anjara fa tsy manolo azy.", fr: "La fiche signée du District garde sa valeur officielle. Le recueil en ligne élargit la participation, il ne la remplace pas." },
+  ouvert_b: { mg: "MISOKATRA ankehitriny", fr: "OUVERT maintenant" },
+  clos_b: { mg: "Vita", fr: "Clos" },
+  le: { mg: "", fr: "le " },
+  de_a: { mg: " ka hatramin'ny ", fr: " de " },
+  a_h: { mg: "", fr: " à " },
+  tz: { mg: " (ora eto Madagasikara)", fr: " (heure de Madagascar)" },
+  avis_recus: { mg: "hevitra an-tserasera voaray avy amin'ity Distrika ity", fr: "avis en ligne reçus de ce District" },
+  avis_zero: { mg: "Mbola tsy misy hevitra an-tserasera voaray avy amin'ity Distrika ity.", fr: "Aucun avis en ligne reçu pour l'instant dans ce District." },
+  inscrits_t: { mg: "olona nisoratra anarana tamin'ny fifidianana", fr: "personnes inscrites au vote" },
+  votants_t: { mg: "efa nifidy", fr: "ont déjà voté" },
+  chiffre_note: { mg: "Isa fanondroana fotsiny: tsy maneho ny mponina.", fr: "Chiffres indicatifs : ils ne représentent pas toute la population." },
+  fiche_prov: { mg: "Taratasy vonjimaika nosoratan'ny mpitatitra ny Distrika, raha miandry ny taratasy voasonia. Ny taratasy voasonia no hanan-kery.", fr: "Fiche provisoire saisie par le rapporteur du District, en attendant la fiche signée. C'est la fiche signée qui fera foi." },
+  part_h: { mg: "Fandraisana anjara isaky ny Faritra sy Distrika", fr: "Participation par Région et par District" },
+  part_total: { mg: "hevitra an-tserasera tao amin'ny faritany telo", fr: "avis en ligne dans les trois provinces" },
+  col_dist: { mg: "Distrika", fr: "District" },
+  col_avis: { mg: "Hevitra", fr: "Avis" },
+  col_fiche: { mg: "Taratasy", fr: "Fiche" },
+  col_vote: { mg: "Nifidy", fr: "Votants" },
+  fiche_sig_c: { mg: "voasonia", fr: "signée" },
+  fiche_prov_c: { mg: "vonjimaika", fr: "provisoire" },
+  fiche_non_c: { mg: "mbola tsy misy", fr: "attendue" },
+  exp_region_clos: {
+    mg: "Dingana ankehitriny: ny Faritra. Vita ny fifidianana. Havoaka eto ny fehin-kevitry ny Faritra rehefa nankatoavin'ny komity, ary hitan'ny rehetra izay hasehon'ny Faritra amin'ny 9 Desambra.",
+    fr: "Étape en cours : la Région. Le vote est clos. La synthèse de la Région sera publiée ici après validation du comité : chacun verra ce que la Région présentera le 9 décembre."
   },
   btn_form: { mg: "Hameno ny taratasy fanontaniana", fr: "Remplir le questionnaire" },
   code_label: { mg: "Ny kaodinao manokana (8 tarehintsoratra)", fr: "Votre code personnel (8 caractères)" },
@@ -199,7 +253,7 @@ var T = {
   choisir: { mg: "- Fidio -", fr: "- Choisir -" },
   charge: { mg: "Eo am-pakàna...", fr: "Chargement..." },
   fiche_ok: { mg: "Voaray ny taratasy voasonian'ny Distrika.", fr: "La fiche signée du District est reçue." },
-  fiche_att: { mg: "Mbola andrasana ny taratasy voasonian'ny Distrika. Ny taratasy voasonia no manan-kery.", fr: "La fiche signée du District est attendue. C'est la fiche signée qui fait foi." },
+  fiche_att: { mg: "Mbola andrasana ny taratasy ho an'ny Distrika. Ny taratasy voasonia no manan-kery.", fr: "La fiche du District est attendue. C'est la fiche signée qui fait foi." },
   reunion: { mg: "Fivoriana", fr: "Réunion" },
   presents: { mg: "Mpandray anjara", fr: "Présents" },
   sages: { mg: "Raiamandreny", fr: "Sages" },
@@ -235,9 +289,67 @@ function changerLangue(l) {
   $('btn-mg').classList.toggle('actif', l === 'mg'); $('btn-fr').classList.toggle('actif', l === 'fr');
   var n = document.querySelectorAll('[data-t]');
   for (var i = 0; i < n.length; i++) n[i].textContent = t(n[i].getAttribute('data-t'));
-  construireEtapes(); construireAction();
+  construireEtapes(); construireAction(); construireCalendrier(); construireParticipation(); rendreChiffres($('choix_district').value);
   var s = $('choix_district'); if (s.options.length) s.options[0].textContent = t('choisir');
   if (DERNIER) rendreFiche(DERNIER);
+}
+var SYN = null, SYN_ERR = false;
+function p2(n) { return (n < 10 ? '0' : '') + n; }
+function jourHeure(ms) { var d = new Date(ms + 3 * 3600e3); return { j: p2(d.getUTCDate()) + '/' + p2(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear(), h: p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) }; }
+function fenetreTexte(w) {
+  if (!w) return '';
+  var a = jourHeure(w.debut_ms), b = jourHeure(w.fin_ms);
+  if (a.j === b.j) return t('le') + a.j + t('de_a') + a.h + (LANG === 'fr' ? t('a_h') : t('de_a')) + b.h + t('tz');
+  return a.j + ' ' + a.h + (LANG === 'fr' ? ' au ' : t('de_a')) + b.j + ' ' + b.h + t('tz');
+}
+function construireCalendrier() {
+  var c = $('calendrier'); c.textContent = '';
+  c.appendChild(el('h3', { text: t('cal_h') }));
+  var w = SYN && SYN.fenetre, etat = w ? w.etat : 'avant';
+  var cours = PHASE === 'region' ? (etat === 'clos' ? 2 : 1) : 0;
+  var ul = el('ul', { class: 'chrono' });
+  [['cal_a', 'cal_a_t'], ['cal_b', 'cal_b_t'], ['cal_c', 'cal_c_t'], ['cal_d', 'cal_d_t']].forEach(function (k, i) {
+    var li = el('li', { class: i < cours ? 'fait' : (i === cours ? 'cours' : '') });
+    var titre = el('b', { text: t(k[0]) });
+    if (i === 1 && etat === 'ouvert') titre.appendChild(el('span', { class: 'badge', text: t('ouvert_b') }));
+    if (i === 1 && etat === 'clos') titre.appendChild(el('span', { class: 'badge gris', text: t('clos_b') }));
+    li.appendChild(el('span', { class: 'pt' })); li.appendChild(titre);
+    var txt = t(k[1]);
+    li.appendChild(el('p', { text: txt }));
+    if (i === 1 && w) li.appendChild(el('p', { text: fenetreTexte(w) }));
+    ul.appendChild(li);
+  });
+  c.appendChild(ul);
+  c.appendChild(el('p', { class: 'petit', text: t('cal_note') }));
+}
+function pastilleFiche(f) {
+  var k = f === 'signee' ? 'sig' : (f === 'provisoire' ? 'prov' : 'non');
+  return el('span', { class: 'pastille ' + k, text: t(k === 'sig' ? 'fiche_sig_c' : (k === 'prov' ? 'fiche_prov_c' : 'fiche_non_c')) });
+}
+function construireParticipation() {
+  var c = $('participation'); c.textContent = '';
+  c.appendChild(el('h3', { text: t('part_h') }));
+  if (!SYN) { c.appendChild(el('p', { class: SYN_ERR ? 'statut ko' : 'aide', text: SYN_ERR ? t('reseau') : t('charge') })); return; }
+  c.appendChild(el('p', { class: 'aide', text: SYN.total.avis + ' ' + t('part_total') }));
+  PROVINCES.forEach(function (p) { for (var r in p.regions) {
+    var somme = 0; p.regions[r].forEach(function (d) { somme += (SYN.districts[d] && SYN.districts[d].avis) || 0; });
+    var det = el('details', null, el('summary', { text: r + ' : ' + somme }));
+    var tb = el('table', { class: 'tab' }, el('tr', null, el('th', { text: t('col_dist') }), el('th', { text: t('col_avis') }), el('th', { text: t('col_vote') }), el('th', { text: t('col_fiche') })));
+    p.regions[r].forEach(function (d) {
+      var x = SYN.districts[d] || { avis: 0, inscrits: 0, votants: 0, fiche: '' };
+      tb.appendChild(el('tr', null, el('td', { text: d }), el('td', { class: 'n', text: String(x.avis) }), el('td', { class: 'n', text: String(x.votants) }), el('td', null, pastilleFiche(x.fiche))));
+    });
+    det.appendChild(tb); c.appendChild(det);
+  } });
+  c.appendChild(el('p', { class: 'petit', text: t('chiffre_note') }));
+}
+function rendreChiffres(d) {
+  var z = $('dist_chiffres'); z.textContent = '';
+  if (!d) return;
+  var x = (SYN && SYN.districts[d]) || { avis: 0, inscrits: 0, votants: 0, fiche: '' };
+  z.appendChild(el('div', { class: 'statut ' + (x.avis ? 'ok' : 'info'), text: x.avis ? (x.avis + ' ' + t('avis_recus')) : t('avis_zero') }));
+  if (x.inscrits) z.appendChild(el('p', { class: 'petit', text: x.inscrits + ' ' + t('inscrits_t') + ', ' + x.votants + ' ' + t('votants_t') }));
+  z.appendChild(el('p', { class: 'petit', text: t('chiffre_note') }));
 }
 function construireEtapes() {
   var c = $('etapes'); c.textContent = '';
@@ -246,10 +358,14 @@ function construireEtapes() {
     if (i) c.appendChild(el('div', { class: 'fleche', text: '›' }));
     c.appendChild(el('div', { class: 'etape ' + etat[i] }, el('div', { class: 'rond', html: ICONES[i] }), el('div', { text: t('e' + (i + 1)) })));
   }
-  $('explication').textContent = t(PHASE === 'region' ? 'exp_region' : 'exp_district');
+  var clos = PHASE === 'region' && SYN && SYN.fenetre && SYN.fenetre.etat === 'clos';
+  $('explication').textContent = t(PHASE === 'region' ? (clos ? 'exp_region_clos' : 'exp_region') : 'exp_district');
 }
 function construireAction() {
   var a = $('action'); a.textContent = '';
+  var close = PHASE === 'region' && SYN && SYN.fenetre && SYN.fenetre.etat === 'clos';
+  a.classList.toggle('cache', !!close);
+  if (close) return;
   if (PHASE === 'region') {
     a.appendChild(el('a', { class: 'gros', target: '_top', href: BASE_LIEN + '?mode=vote', text: t('btn_vote') }));
     var inp = el('input', { type: 'text', id: 'acc_code', class: 'code', maxlength: '12', autocomplete: 'off', autocapitalize: 'characters' });
@@ -277,7 +393,7 @@ function remplirDistricts() {
     p.regions[r].forEach(function (d) { g.appendChild(el('option', { value: d, text: d })); });
     s.appendChild(g);
   } });
-  s.onchange = function () { chargerDistrict(s.value); };
+  s.onchange = function () { try { localStorage.setItem('sages_district', s.value); } catch (e) {} rendreChiffres(s.value); chargerDistrict(s.value); };
 }
 function chargerDistrict(d) {
   DERNIER = null;
@@ -310,7 +426,7 @@ function listeAxes(titre, parAxe) {
 function rendreFiche(r) {
   var o = $('fiche_out'); o.textContent = '';
   if (r.signee) {
-    o.appendChild(el('div', { class: 'statut ok', text: t('fiche_ok') }));
+    o.appendChild(el('div', { class: 'statut ' + (r.provisoire ? 'info' : 'ok'), text: t(r.provisoire ? 'fiche_prov' : 'fiche_ok') }));
     var f = r.fiche || {}, bits = [];
     if (f.date_reunion) bits.push(t('reunion') + ' : ' + f.date_reunion);
     if (f.nb_presents) bits.push(t('presents') + ' : ' + f.nb_presents);
@@ -335,13 +451,26 @@ function rendreFiche(r) {
 (function () {
   remplirDistricts();
   var cache = ''; try { cache = localStorage.getItem('sages_phase') || ''; } catch (e) {}
-  if (cache === 'region' || cache === 'district') { PHASE = cache; changerLangue(LANG); }
-  google.script.run.withSuccessHandler(function (r) {
-    if (r && r.ok && (r.phase === 'region' || r.phase === 'district')) {
-      try { localStorage.setItem('sages_phase', r.phase); } catch (e) {}
-      if (r.phase !== PHASE || !cache) { PHASE = r.phase; changerLangue(LANG); }
-    } else if (!cache) { changerLangue(LANG); }
-  }).withFailureHandler(function () { if (!cache) changerLangue(LANG); }).phasePublic();
+  if (cache === 'region' || cache === 'district') PHASE = cache;
+  changerLangue(LANG);
+  var QD = new URLSearchParams(location.search).get('d') || '';
+  var memo = ''; try { memo = localStorage.getItem('sages_district') || ''; } catch (e) {}
+  function choisir(d, defiler) {
+    var s = $('choix_district'), ok = false;
+    for (var i = 0; i < s.options.length; i++) if (s.options[i].value === d) ok = true;
+    if (!ok || !d) return;
+    s.value = d; try { localStorage.setItem('sages_district', d); } catch (e) {}
+    rendreChiffres(d); chargerDistrict(d);
+    if (defiler) setTimeout(function () { var m = $('mon-district'); if (m && m.scrollIntoView) m.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250);
+  }
+  if (QD) choisir(QD, true); else if (memo) choisir(memo, false);
+  srv('synthesePublique', [], function (r) {
+    if (!r || !r.ok) { SYN_ERR = true; construireParticipation(); return; }
+    SYN = r;
+    if (r.phase === 'region' || r.phase === 'district') { PHASE = r.phase; try { localStorage.setItem('sages_phase', r.phase); } catch (e) {} }
+    changerLangue(LANG);
+    var d = $('choix_district').value; if (d) rendreChiffres(d);
+  }, function () { SYN_ERR = true; construireParticipation(); });
 })();
 </script>
 </body>

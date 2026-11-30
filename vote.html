@@ -92,6 +92,7 @@
   <div id="v-accueil">
     <h2 data-t="v_titre"></h2>
     <div class="statut info" data-t="v_intro"></div>
+    <div class="statut info cache" id="v_fenetre_acc"></div>
     <div class="carte">
       <h3 data-t="o_titre"></h3>
       <p class="aide" data-t="o_aide"></p>
@@ -120,7 +121,7 @@
     <h2 data-t="v_titre"></h2>
     <p class="aide" id="v_qui"></p>
     <div class="statut info" data-t="v_intro"></div>
-    <div id="v_clos" class="statut ko cache" data-t="v_clos"></div>
+    <div id="v_etat" class="statut ko cache"></div>
     <div class="onglets" id="v_onglets"></div>
     <div id="v_axe"></div>
   </div>
@@ -136,6 +137,32 @@
       <button type="button" class="gros" onclick="fixerPhase('region')">Phase Région</button>
     </div>
     <div id="ph_msg" class="statut ok cache"></div>
+  </div>
+  <div class="carte" id="fe_carte">
+    <h3>Fenêtre du vote (heure de Madagascar)</h3>
+    <p class="aide" id="fe_etat"></p>
+    <p class="aide">En dehors de cette fenêtre, le serveur refuse les votes : personne n'a à fermer à la main. Vous pouvez décaler, prolonger ou clore à tout moment.</p>
+    <div class="ligne2">
+      <div><label class="champ">Ouverture</label><input type="datetime-local" id="fe_debut"></div>
+      <div><label class="champ">Clôture</label><input type="datetime-local" id="fe_fin"></div>
+    </div>
+    <button type="button" class="gros" onclick="enregistrerFenetre()">Enregistrer la fenêtre</button>
+    <div class="ligne2">
+      <button type="button" class="gros sec" onclick="fenetreRapide('ouvrir')">Ouvrir maintenant (6 h)</button>
+      <button type="button" class="gros sec" onclick="fenetreRapide('prolonger')">Prolonger de 1 h</button>
+    </div>
+    <button type="button" class="gros sec" onclick="fenetreRapide('clore')">Clore maintenant</button>
+    <div id="fe_msg" class="statut ok cache"></div>
+  </div>
+  <div class="carte" id="cs_carte">
+    <h3>Rapporteurs : lien de saisie des fiches provisoires</h3>
+    <p class="aide">Ce lien permet de saisir une fiche PROVISOIRE de District, et rien d'autre : ni résultats, ni codes, ni phase. Il ne remplace jamais une fiche signée. Pour l'invalider, créez une nouvelle clé.</p>
+    <textarea id="cs_lien" class="liste" readonly style="min-height:70px"></textarea>
+    <div class="ligne2">
+      <button type="button" class="gros sec" onclick="selectionner('cs_lien')">Sélectionner pour copier</button>
+      <button type="button" class="gros" onclick="nouvelleCleSaisie()">Créer une nouvelle clé</button>
+    </div>
+    <div id="cs_msg" class="statut ok cache"></div>
   </div>
   <div class="carte" id="zo_carte">
     <h3>Vote ouvert : contrôle de la position du votant</h3>
@@ -187,6 +214,7 @@
     <div id="f_axes"></div>
     <h3>Désaccords et réserves (Partie 7)</h3>
     <textarea id="f_desaccord" placeholder="Sujet, position majoritaire, position minoritaire, nombre de personnes"></textarea>
+    <label class="champ" id="f_prov_l"><input type="checkbox" id="f_prov"> Fiche PROVISOIRE (saisie par le rapporteur en attendant la fiche signée). Une fiche signée saisie ensuite la remplace en gardant les voix déjà exprimées.</label>
     <label class="champ"><input type="checkbox" id="f_remplacer"> Remplacer une fiche déjà saisie pour ce District (l'ancienne reste au Registre, statut « Nosoloina »)</label>
     <button type="button" class="gros" onclick="envoyerFiche()">Enregistrer la fiche</button>
     <div id="f_res" class="statut ok cache"></div>
@@ -202,9 +230,9 @@
 </section>
 </main>
 <script>
-var MODE = 'vote'; if (MODE.charAt(0) === '%') MODE = 'vote';
-var CLE = ''; if (CLE.charAt(0) === '%') CLE = '';
-var CODE_URL = (new URLSearchParams(location.search).get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); if (CODE_URL.charAt(0) === '%') CODE_URL = '';
+var QS = new URLSearchParams(location.search); var MODE = QS.get('mode') === 'saisie' ? 'saisie' : 'vote';
+var CLE = MODE === 'saisie' ? (QS.get('cle') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40) : '';
+var CODE_URL = (QS.get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 var BASE_LIEN = 'https://cyberkelysoatra.github.io/sages-nord/';
 var LANG = 'mg';
 try { var lsl = localStorage.getItem('sages_vote_lang'); if (lsl === 'fr' || lsl === 'mg') LANG = lsl; } catch (e) {}
@@ -244,9 +272,9 @@ var AXES = [
 ];
 var T = {
   titre: { mg: "Vovonan-drazana Avaratra", fr: "Vovonan-drazana du Nord" },
-  soustitre: { mg: "Fifidianana ho an'ny solontena", fr: "Consultation des délégués" },
+  soustitre: { mg: "Fifidianana misokatra", fr: "Consultation ouverte" },
   v_titre: { mg: "Fifidianana ny soso-kevitra", fr: "Choix des propositions" },
-  v_intro: { mg: "Fanadihadiana ho an'ny solontena voatendry ao amin'ny Faritra ity. Tsy fanapahan-kevitra ofisialy ity ; ny valiny dia fototra ho an'ny komitin'ny Faritra.", fr: "Consultation des délégués de la Région. Ce n'est pas une décision officielle : les résultats servent de base au comité de la Région." },
+  v_intro: { mg: "Fanadihadiana misokatra ho an'ny olona rehetra ao amin'ny faritany Antsiranana, Mahajanga ary Toamasina ity. Tsy fanapahan-kevitra ofisialy ity ; ny valiny dia fototra ho an'ny komitin'ny Faritra.", fr: "Consultation ouverte à toute personne présente dans les provinces d'Antsiranana, de Mahajanga et de Toamasina. Ce n'est pas une décision officielle : les résultats servent de base au comité de la Région." },
   v_code_label: { mg: "Ny kaodinao manokana (8 tarehintsoratra)", fr: "Votre code personnel (8 caractères)" },
   v_entrer: { mg: "Hiditra", fr: "Entrer" },
   v_err_code: { mg: "Kaody diso na tsy fantatra. Hamarino ny kaodinao.", fr: "Code inconnu. Vérifiez votre code." },
@@ -277,6 +305,11 @@ var T = {
   o_err_zone: { mg: "Tsy nekena ny toerana. Andramo indray.", fr: "Position non acceptée par le serveur. Réessayez." },
   o_avec_code: { mg: "Manana kaody avy amin'ny komity aho", fr: "J'ai un code remis par le comité" },
   o_code_vote: { mg: "Ny kaodinao (tehirizo mba hamaritana ny valinao)", fr: "Votre code (à conserver pour modifier votre réponse)" },
+  v_avant: { mg: "Mbola tsy misokatra ny fifidianana. Hisokatra amin'ny", fr: "Le vote n'est pas encore ouvert. Ouverture :" },
+  v_fenetre: { mg: "Fifidianana: ", fr: "Vote : " },
+  v_fenetre_clos: { mg: "Vita ny fifidianana.", fr: "Le vote est clos." },
+  v_a: { mg: " ka hatramin'ny ", fr: " jusqu'à " },
+  v_tz: { mg: " (ora eto Madagasikara)", fr: " (heure de Madagascar)" },
   v_orig: { mg: "", fr: "(texte original en malagasy)" },
   v_rang: { mg: "laharana", fr: "rang" }
 };
@@ -301,7 +334,24 @@ function changerLangue(l) {
   $('btn-mg').classList.toggle('actif', l === 'mg'); $('btn-fr').classList.toggle('actif', l === 'fr');
   var n = document.querySelectorAll('[data-t]');
   for (var i = 0; i < n.length; i++) n[i].textContent = t(n[i].getAttribute('data-t'));
-  if (MODE === 'vote' && S.data) { construireOnglets(); construireAxe(); infoQui(); }
+  if (MODE === 'vote' && S.data) { construireOnglets(); construireAxe(); infoQui(); majEtat(); }
+  afficherFenetreAcc();
+}
+function quand(ms) {
+  var d = new Date(ms + 3 * 3600e3), p = function (n) { return (n < 10 ? '0' : '') + n; };
+  return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+}
+var DECALAGE = 0; // ecart entre l'heure du serveur et celle du telephone
+function messageFenetre(w) {
+  if (!w) return '';
+  if (w.etat === 'avant') return t('v_avant') + ' ' + quand(w.debut_ms) + t('v_a') + quand(w.fin_ms) + t('v_tz');
+  if (w.etat === 'ouvert') return t('v_fenetre') + quand(w.debut_ms) + t('v_a') + quand(w.fin_ms) + t('v_tz');
+  return t('v_fenetre_clos');
+}
+var FENETRE = null;
+function afficherFenetreAcc() {
+  var e = $('v_fenetre_acc'); if (!e || !FENETRE) return;
+  e.textContent = messageFenetre(FENETRE); e.classList.remove('cache');
 }
 var S = { data: null, code: '', axe: 'A1', choix: { A1: [], A2: [], A3: [] }, autre: { A1: '', A2: '', A3: '' }, com: { A1: '', A2: '', A3: '' } };
 function entrer() {
@@ -316,9 +366,14 @@ function entrer() {
       S.choix[a] = (m.refs || []).filter(function (x) { return x; }); S.autre[a] = m.autre || ''; S.com[a] = m.commentaire || '';
     });
     $('v-accueil').classList.add('cache'); $('v-scrutin').classList.remove('cache');
-    if (!r.ouvert) $('v_clos').classList.remove('cache');
+    majEtat();
     infoQui(); construireOnglets(); construireAxe();
   }, function () { afficher('v_err', t('v_err_reseau')); });
+}
+function majEtat() {
+  var e = $('v_etat'), w = S.data && S.data.fenetre;
+  if (S.data && !S.data.ouvert) { e.textContent = (w && w.etat === 'avant') ? messageFenetre(w) : t('v_clos'); e.className = 'statut ' + ((w && w.etat === 'avant') ? 'info' : 'ko'); }
+  else if (w) { e.textContent = messageFenetre(w); e.className = 'statut info'; }
 }
 function infoQui() { $('v_qui').textContent = t('v_qui') + ' : ' + S.data.region + ' · ' + t('v_district') + ' : ' + S.data.district + (S.data.type === 'ouvert' ? '  |  ' + t('o_code_vote') + ' : ' + S.code : ''); }
 function construireOnglets() {
@@ -372,7 +427,7 @@ function construireAxe() {
       btn.disabled = false;
       var m = $('v_msg'); m.classList.remove('cache');
       if (r && r.ok) { S.choix[a] = r.refs || S.choix[a]; m.className = 'statut ok'; m.textContent = t('v_ok'); }
-      else { m.className = 'statut ko'; m.textContent = (r && r.erreur === 'clos') ? t('v_clos') : t('v_ko'); }
+      else { m.className = 'statut ko'; m.textContent = (r && r.erreur === 'clos') ? t('v_clos') : ((r && r.erreur === 'avant') ? t('v_avant') + ' ' + (S.data && S.data.fenetre ? quand(S.data.fenetre.debut_ms) + t('v_tz') : '') : t('v_ko')); }
     }, function () { btn.disabled = false; var m = $('v_msg'); m.className = 'statut ko'; m.textContent = t('v_ko'); });
   };
   zone.appendChild(btn);
@@ -465,6 +520,38 @@ function fixerZone(m) {
     if (r && r.ok) { majZone(r.mode); e.className = 'statut ok'; e.textContent = 'Enregistré. S\u2019applique tout de suite aux nouveaux votants.'; } else { e.className = 'statut ko'; e.textContent = 'Non enregistré.'; }
   }, function () { var e = $('zo_msg'); e.className = 'statut ko'; e.textContent = 'Pas de réponse du serveur.'; });
 }
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function versChamp(ms) { var d = new Date(ms + 3 * 3600e3); return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()) + 'T' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()); }
+function majFenetre(w) {
+  var lib = { avant: 'pas encore ouvert', ouvert: 'OUVERT', clos: 'CLOS' };
+  $('fe_etat').textContent = 'État actuel : vote ' + (lib[w.etat] || w.etat) + '. Du ' + quand(w.debut_ms) + ' au ' + quand(w.fin_ms) + '.';
+  $('fe_debut').value = versChamp(w.debut_ms); $('fe_fin').value = versChamp(w.fin_ms);
+}
+function enregistrerFenetre(debut, fin) {
+  var d = debut || $('fe_debut').value, f = fin || $('fe_fin').value, m = $('fe_msg');
+  srv('definirFenetre', [CLE, d, f], function (r) {
+    if (r && r.ok) { majFenetre(r); m.className = 'statut ok'; m.textContent = 'Fenêtre enregistrée. Elle s\u2019applique tout de suite.'; }
+    else { m.className = 'statut ko'; m.textContent = 'Non enregistré : vérifiez les dates (la clôture doit suivre l\u2019ouverture).'; }
+  }, function () { m.className = 'statut ko'; m.textContent = 'Pas de réponse du serveur.'; });
+}
+function fenetreRapide(action) {
+  srv('lireFenetre', [CLE], function (w) {
+    if (!w || !w.ok) return;
+    var now = w.maintenant;
+    if (action === 'ouvrir') enregistrerFenetre(versChamp(now - 60000), versChamp(now + 6 * 3600e3));
+    else if (action === 'prolonger') enregistrerFenetre(versChamp(w.debut_ms), versChamp(Math.max(w.fin_ms, now) + 3600e3));
+    else enregistrerFenetre(versChamp(Math.min(w.debut_ms, now - 120000)), versChamp(now - 60000));
+  });
+}
+function majCleSaisie(k) { $('cs_lien').value = k ? BASE_LIEN + '?mode=saisie&cle=' + k : 'Aucune clé créée : cliquez sur « Créer une nouvelle clé ».'; }
+function nouvelleCleSaisie() {
+  if (!confirm('Créer une nouvelle clé ? L\u2019ancien lien de saisie cessera de fonctionner.')) return;
+  srv('genererCleSaisie', [CLE], function (r) {
+    var m = $('cs_msg');
+    if (r && r.ok) { majCleSaisie(r.cle); m.className = 'statut ok'; m.textContent = 'Nouvelle clé créée. Envoyez ce lien aux rapporteurs.'; }
+    else { m.className = 'statut ko'; m.textContent = 'Échec.'; }
+  }, function () { var m = $('cs_msg'); m.className = 'statut ko'; m.textContent = 'Pas de réponse du serveur.'; });
+}
 function majPhase(p) { $('ph_etat').textContent = 'Phase actuelle : ' + (p === 'region' ? 'RÉGION (le gros bouton de l\u2019accueil ouvre la saisie du code de vote)' : 'DISTRICT (le gros bouton de l\u2019accueil ouvre le questionnaire)') + '.'; }
 function fixerPhase(p) {
   srv('definirPhase', [CLE, p], function (r) {
@@ -522,13 +609,13 @@ function envoyerFiche() {
   if (scan && scan.indexOf('https://') !== 0) { afficher('f_err', 'Le lien du scan doit commencer par https://'); return; }
   var payload = { code: CODES_DISTRICTS[district], province: REGION_PROVINCE[region], region: region, district: district, date_reunion: valeur('f_date'),
     nb_presents: valeur('f_presents'), dont_sages: valeur('f_sages'), dont_jeunes: valeur('f_jeunes'), dont_femmes: valeur('f_femmes'), lien_scan: scan,
-    remplacer: $('f_remplacer').checked, items: items };
-  srv('enregistrerFiche', [CLE, payload], function (r) {
+    remplacer: $('f_remplacer').checked, provisoire: MODE === 'saisie' || $('f_prov').checked, items: items };
+  srv(MODE === 'saisie' ? 'ficheProvisoire' : 'enregistrerFiche', [CLE, payload], function (r) {
     if (!r || !r.ok) {
-      afficher('f_err', r && r.erreur === 'deja' ? 'Une fiche est déjà saisie pour ce District (' + r.nb + ' lignes). Cochez « Remplacer » pour la remplacer.' : 'Échec : ' + ((r && r.erreur) || 'inconnu'));
+      afficher('f_err', !r ? 'Échec.' : r.erreur === 'deja' ? 'Une fiche est déjà saisie pour ce District (' + r.nb + ' lignes). Cochez « Remplacer » pour la remplacer.' : r.erreur === 'signee' ? 'Une fiche SIGNÉE est déjà enregistrée pour ce District : elle ne peut plus être remplacée ici.' : r.erreur === 'cle' ? 'Lien de saisie invalide ou périmé : demandez un nouveau lien au comité.' : 'Échec : ' + (r.erreur || 'inconnu'));
       return;
     }
-    afficher('f_res', 'Fiche enregistrée. Références : ' + r.lignes.map(function (l) { return l.ref; }).join(', ') + (r.remplace ? ' (ancienne saisie remplacée)' : ''));
+    afficher('f_res', (r.provisoire ? 'Fiche PROVISOIRE enregistrée' : 'Fiche signée enregistrée') + '. Références : ' + r.lignes.map(function (l) { return l.ref; }).join(', ') + (r.remplace ? ' (ancienne saisie remplacée' + (r.refs_conservees ? ', ' + r.refs_conservees + ' proposition(s) gardent leur référence et leurs voix' : '') + ')' : ''));
   }, function () { afficher('f_err', 'Pas de réponse du serveur.'); });
 }
 function afficherResultats() {
@@ -541,14 +628,17 @@ function afficherResultats() {
     var tp = el('table', { class: 'tab' }, el('tr', null, el('th', { text: 'District' }), el('th', { text: 'Codes remis' }), el('th', { text: 'Votants ouverts inscrits' }), el('th', { text: 'Ont voté' })));
     for (var d in r.participation) tp.appendChild(el('tr', null, el('td', { text: d }), el('td', { text: String(r.participation[d].codes) }), el('td', { text: String(r.participation[d].ouverts || 0) }), el('td', { text: String(r.participation[d].votants) })));
     o.appendChild(tp);
+    if (r.pics && r.pics.length) {
+      o.appendChild(el('div', { class: 'statut info', text: 'À regarder de près (plus de 15 inscriptions dans la même heure) : ' + r.pics.map(function (x) { return x.district + ', ' + x.heure + ' : ' + x.n; }).join(' | ') }));
+    }
     AXES.forEach(function (a) {
       o.appendChild(el('h3', { text: a.code + ' : ' + a.titre.fr + ' (' + r.nb_votants[a.code] + ' votants)' }));
       var l = r.axes[a.code];
       if (!l.length) { o.appendChild(el('p', { class: 'aide', text: 'Aucune proposition candidate.' })); return; }
-      var tb = el('table', { class: 'tab' }, el('tr', null, el('th', { text: 'Voix' }), el('th', { text: 'dont code / ouvert' }), el('th', { text: 'Proposition' }), el('th', { text: 'Origine' }), el('th', { text: 'Par District' })));
+      var tb = el('table', { class: 'tab' }, el('tr', null, el('th', { text: 'Voix' }), el('th', { text: 'Districts' }), el('th', { text: 'dont code / ouvert' }), el('th', { text: 'Proposition' }), el('th', { text: 'Origine' }), el('th', { text: 'Par District' })));
       l.forEach(function (x) {
         var par = []; for (var dd in x.par_district) par.push(dd + ' : ' + x.par_district[dd]);
-        tb.appendChild(el('tr', null, el('td', { text: String(x.votes) }), el('td', { text: x.votes_delegues + ' / ' + x.votes_ouverts }), el('td', { text: x.texte + (x.texte_fr ? ' (' + x.texte_fr + ')' : '') }), el('td', { text: x.ref + ' · ' + x.district + (x.rang ? ' · rang ' + x.rang : '') }), el('td', { text: par.join(' ; ') })));
+        tb.appendChild(el('tr', null, el('td', { text: String(x.votes) }), el('td', { text: String(x.nb_districts || 0) }), el('td', { text: x.votes_delegues + ' / ' + x.votes_ouverts }), el('td', { text: x.texte + (x.texte_fr ? ' (' + x.texte_fr + ')' : '') }), el('td', { text: x.ref + ' · ' + x.district + (x.rang ? ' · rang ' + x.rang : '') }), el('td', { text: par.join(' ; ') })));
       });
       o.appendChild(tb);
     });
@@ -558,7 +648,20 @@ function afficherResultats() {
 }
 (function () {
   changerLangue(LANG);
-  if (MODE === 'gestion') {
+  if (MODE === 'saisie') {
+    $('gestion').classList.remove('cache'); $('langues').classList.add('cache');
+    var cartes = document.querySelectorAll('#gestion > .carte, #gestion > details');
+    for (var ci = 0; ci < cartes.length; ci++) { var tx = cartes[ci].textContent || ''; if (tx.indexOf('Saisir une fiche de contribution') < 0) cartes[ci].classList.add('cache'); }
+    $('gestion').querySelector('h2').textContent = 'Fiche provisoire de District : saisie par le rapporteur';
+    $('gestion').querySelector('p.aide').textContent = 'Fiche provisoire du District. Recopiez ce qui a été retenu à la réunion du District, en malagasy. Ce texte est marqué « provisoire » et sera remplacé par la fiche signée. Ne saisissez ni noms ni numéros de téléphone. / Taratasy vonjimaika ho an\u2019ny Distrika: soraty eto izay noraisina tamin\u2019ny fivoriana, amin\u2019ny teny malagasy. Hosoloina ny taratasy voasonia izany.';
+    var det = $('gestion').querySelector('details'); var dts = $('gestion').querySelectorAll('details');
+    for (var di = 0; di < dts.length; di++) if ((dts[di].textContent || '').indexOf('Saisir une fiche de contribution') >= 0) { dts[di].classList.remove('cache'); dts[di].open = true; }
+    $('f_prov_l').classList.add('cache'); $('f_scan').parentNode.classList.add('cache');
+    ['f_region'].forEach(remplirRegions);
+    $('f_region').onchange = function () { remplirDistricts('f_region', 'f_district'); };
+    remplirDistricts('f_region', 'f_district');
+    construireFiche();
+  } else if (MODE === 'gestion') {
     $('gestion').classList.remove('cache'); $('langues').classList.add('cache');
     ['c_region', 'f_region', 'r_region'].forEach(remplirRegions);
     $('c_region').onchange = function () { remplirDistricts('c_region', 'c_district'); };
@@ -567,10 +670,13 @@ function afficherResultats() {
     construireFiche();
     srv('lirePhase', [CLE], function (r) { if (r && r.ok) majPhase(r.phase); });
     srv('lireZone', [CLE], function (r) { if (r && r.ok) majZone(r.mode); });
+    srv('lireFenetre', [CLE], function (r) { if (r && r.ok) majFenetre(r); });
+    srv('lireCleSaisie', [CLE], function (r) { if (r && r.ok) majCleSaisie(r.cle); });
   } else {
     remplirRegions('o_region'); remplirDistricts('o_region', 'o_district');
     $('o_region').onchange = function () { remplirDistricts('o_region', 'o_district'); };
     $('vote').classList.remove('cache');
+    srv('synthesePublique', [], function (r) { if (r && r.ok) { FENETRE = r.fenetre; afficherFenetreAcc(); } });
     if (CODE_URL) { $('v_code').value = CODE_URL; entrer(); }
   }
 })();
