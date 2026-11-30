@@ -138,6 +138,16 @@
 
   <!-- ETAPE 0 : ACCUEIL -->
   <section class="etape" data-etape="0">
+    <div id="bandeau-dernier" class="statut attente cache">
+      <strong data-t="dernier_titre"></strong>
+      <p style="margin:6px 0 10px" id="dernier-detail"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="gros primaire" onclick="dernierCompleter()" data-t="dernier_completer"></button>
+        <button type="button" class="gros secondaire" id="dernier-corriger" onclick="dernierCorriger()" data-t="dernier_corriger"></button>
+        <button type="button" class="gros secondaire" onclick="dernierAutre()" data-t="dernier_autre"></button>
+      </div>
+      <p class="micro" style="margin:8px 0 0" data-t="dernier_note"></p>
+    </div>
     <h2 data-t="accueil_titre"></h2>
     <p data-t="accueil_texte"></p>
     <div class="carte">
@@ -392,6 +402,12 @@ var T = {
   c_nouveau: { mg: "Hampiditra fehin-kevitra hafa", fr: "Saisir d'autres résolutions" },
   hafa_ph: { mg: "Soraty eto ny valinao « Hafa »", fr: "Écrivez ici votre réponse « Autre »" },
   fanazavana: { mg: "Fanazavana na ohatra (tsy voatery)", fr: "Explication ou exemple (facultatif)" },
+  dernier_titre: { mg: "Efa nandefa valiny avy amin'ity finday ity ianao", fr: "Des réponses ont déjà été envoyées depuis cet appareil" },
+  dernier_envoi: { mg: "Naharay ny ", fr: "Reçu le " },
+  dernier_completer: { mg: "Hameno ampahany vaovao", fr: "Compléter une nouvelle partie" },
+  dernier_corriger: { mg: "Hanitsy ny valiko", fr: "Corriger mes réponses" },
+  dernier_autre: { mg: "Olon-kafa aho", fr: "C'est une autre personne" },
+  dernier_note: { mg: "Mbola tsy voasoratra ho an'ny tena ny fanekena: ataovy ny tsirairay.", fr: "L'accord de synthèse n'est jamais coché pour vous : il reste à cocher." },
   reprise_titre: { mg: "Hita ny valinao teo aloha", fr: "Vos réponses précédentes ont été retrouvées" },
   reprise_etape: { mg: "Nijanona tamin'ny dingana", fr: "Arrêt à l'étape" },
   reprise_continuer: { mg: "Hanohy", fr: "Continuer" },
@@ -1256,6 +1272,8 @@ function cNouveau() {
 /* ===== Etat ===== */
 var CLE_BROUILLON = 'sages_nord_brouillon_v2';
 var CLE_FILE = 'sages_nord_file_v1';
+var CLE_DERNIER = 'sages_nord_dernier_envoi_v1';          // dernier envoi depuis cet appareil (recu, date, district, etat)
+var CLE_DERNIER_COMPLET = 'sages_nord_dernier_complet_v1'; // dernier envoi COMPLET, pour « Corriger mes réponses »
 var NB_ETAPES = 10;
 function parcoursEtapes() { return valeurRadio('parcours') === 'complement' ? [0, 1, 5, 6, 8] : [0, 1, 2, 3, 4, 5, 6, 7, 8]; }
 var langue = 'mg';
@@ -1423,7 +1441,7 @@ function changerLangue(l) {
   cLire(); cRemplirCommissions(); cDessiner();
   if (repriseEnCours()) proposerReprise();
   if (MODE === 'rapport' && DONNEES) construireRapport(DONNEES);
-  majBoutons(); majCodeAffiche(); if (etape === 8) relecture();
+  majBoutons(); majCodeAffiche(); majBandeauDernier(); if (etape === 8) relecture();
   sauver();
 }
 
@@ -1518,12 +1536,24 @@ function repriseRecommencer() {
   nouveau();
 }
 
+function brouillonVide(e) {
+  var vide = true;
+  CHAMPS_SIMPLES.forEach(function (k) { if (k !== 'recu_precedent' && e[k]) vide = false; });
+  ['role', 'sexe', 'age', 'saisie_assistee'].forEach(function (k) { if (e[k]) vide = false; });
+  ['A1', 'A2', 'A3'].forEach(function (a) { if (e.props && e.props[a] && e.props[a].length) vide = false; });
+  if (e.pats && e.pats.length) vide = false;
+  if (e.volets && VOLETS_VIDES && JSON.stringify(e.volets) !== VOLETS_VIDES) vide = false;
+  return vide;
+}
 function restaurer() {
   if (MODE !== 'participant') return;
+  VOLETS_VIDES = JSON.stringify(lireVolets());
   var e = lireStockage(CLE_BROUILLON, null);
   if (!e) { codeBrouillon = nouveauCode(); return; }
   appliquerEtat(e);
   codeBrouillon = e.code || nouveauCode();
+  // v15 : un brouillon sans aucune saisie ne justifie pas « Vos réponses précédentes ont été retrouvées » : on repart de la page Bienvenue en gardant les cases cochées
+  if (etape >= 1 && brouillonVide(e)) { etape = 0; return; }
   etapeRetrouvee = etape;
 }
 
@@ -1583,7 +1613,7 @@ function afficher() {
   document.querySelectorAll('.etape').forEach(function (s) { s.classList.toggle('visible', !masque && +s.getAttribute('data-etape') === etape); });
   document.getElementById('progres').style.width = Math.round(etape / (NB_ETAPES - 1) * 100) + '%'; majBandeauProgres();
   if (etape === 8) relecture();
-  majBoutons(); majCodeAffiche(); if (!repriseEnCours()) programmerSauvegardeEnLigne(true);
+  majBoutons(); majCodeAffiche(); majBandeauDernier(); if (!repriseEnCours()) programmerSauvegardeEnLigne(true);
 }
 
 function majBoutons() {
@@ -1634,6 +1664,7 @@ function envoyer() {
   var r = construireReponse(); r.code_brouillon = codeBrouillon; clearTimeout(minuterieEnLigne); minuterieEnLigne = null;
   var file = lireStockage(CLE_FILE, []); file.push(r); ecrireStockage(CLE_FILE, file);
   try { localStorage.removeItem(CLE_BROUILLON); } catch (e) {}
+  memoriserEnvoi(r);
   etape = 9; afficher();
   document.getElementById('recu').textContent = r.recu;
   var ls = document.getElementById('lien-synthese'); if (ls) ls.href = './?d=' + encodeURIComponent(r.district || '') + '#mon-district';
@@ -1664,6 +1695,43 @@ function majFile() {
   b.classList.toggle('cache', n === 0); b.textContent = n + ' ' + tr('attente_n');
 }
 
+/* ===== Retour d'une personne qui a deja envoye (v15) ===== */
+var VOLETS_VIDES = '';
+function memoriserEnvoi(r) {
+  var e = etatCourant(); e.etape = 0; e.consentement = false;
+  var d = { recu: r.recu, date: Date.now(), district: r.district || '', complement: r.parcours === 'complement', etat: e };
+  ecrireStockage(CLE_DERNIER, d);
+  if (!d.complement) ecrireStockage(CLE_DERNIER_COMPLET, d);
+}
+function majBandeauDernier() {
+  var b = document.getElementById('bandeau-dernier'); if (!b) return;
+  var d = lireStockage(CLE_DERNIER, null);
+  var visible = MODE === 'participant' && !!d && etape === 0 && !repriseEnCours() && !dernierMasque;
+  b.classList.toggle('cache', !visible);
+  if (!visible) return;
+  var dt = new Date(d.date); var z = function (n) { return ('0' + n).slice(-2); };
+  document.getElementById('dernier-detail').textContent = tr('dernier_envoi') + z(dt.getDate()) + '/' + z(dt.getMonth() + 1) + ' ' + z(dt.getHours()) + ':' + z(dt.getMinutes()) + ' (' + d.recu + ')' + (d.district ? ', ' + d.district : '') + '.';
+  document.getElementById('dernier-corriger').classList.toggle('cache', !lireStockage(CLE_DERNIER_COMPLET, null));
+}
+var dernierMasque = false;
+function appliquerDepuisDernier(e) {
+  dernierMasque = true; appliquerEtat(e); changerLangue(langue); majAutres(); afficher(); window.scrollTo(0, 0); sauver();
+}
+function dernierCompleter() {
+  var d = lireStockage(CLE_DERNIER, null); if (!d) return;
+  var e = JSON.parse(JSON.stringify(d.etat)); // identite reprise, nouvelle partie seulement
+  e.props = { A1: [], A2: [], A3: [] }; e.pats = []; e.volets = JSON.parse(VOLETS_VIDES);
+  ['desaccord', 'remarque', 'A1_Q1', 'A1_Q2', 'A1_Q3', 'A1_Q4', 'A2_Q1', 'A2_Q2', 'A2_Q3', 'A2_Q4', 'A3_Q1', 'A3_Q2', 'A3_Q3', 'A3_Q4', 'A3_Q5'].forEach(function (k) { e[k] = ''; });
+  e.parcours = 'complement'; e.recu_precedent = d.recu; e.consentement = false; e.etape = 0;
+  appliquerDepuisDernier(e);
+}
+function dernierCorriger() {
+  var d = lireStockage(CLE_DERNIER_COMPLET, null); if (!d) return;
+  var e = JSON.parse(JSON.stringify(d.etat)); e.parcours = 'premier'; e.recu_precedent = ''; e.consentement = false; e.etape = 0;
+  appliquerDepuisDernier(e);
+}
+function dernierAutre() { dernierMasque = true; majBandeauDernier(); }
+
 function nouveau() {
   props = { A1: [], A2: [], A3: [] }; pats = [];
   document.querySelectorAll('input[type=text], input[type=tel], textarea').forEach(function (c) { c.value = ''; });
@@ -1671,7 +1739,7 @@ function nouveau() {
   document.getElementById('region').value = ''; remplirDistricts();
   dessinerProps('A1'); dessinerProps('A2'); dessinerProps('A3'); dessinerPats();
   codeBrouillon = nouveauCode(); derniereEnvoyee = ''; etapeRetrouvee = 0;
-  etape = 0; afficher(); majAutres(); window.scrollTo(0, 0); sauver();
+  etape = 0; afficher(); majAutres(); window.scrollTo(0, 0); sauver(); majBandeauDernier();
 }
 
 /* ===== Demarrage ===== */
