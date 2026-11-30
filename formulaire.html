@@ -126,7 +126,15 @@
       <button type="button" class="gros secondaire" onclick="repriseRecommencer()" data-t="reprise_recommencer"></button>
     </div>
   </div>
-  <div id="bloc-code" class="micro cache" style="margin-bottom:10px"><span data-t="code_affiche"></span> <strong id="code-valeur" style="letter-spacing:2px"></strong></div>
+  <div id="bloc-code" class="cache" style="margin-bottom:12px;padding:12px 14px;background:#fff6dc;border:2px solid #e6c35c;border-radius:10px">
+    <div style="font-weight:bold" data-t="code_affiche"></div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0">
+      <strong id="code-valeur" style="font-family:monospace;font-size:28px;letter-spacing:3px"></strong>
+      <button type="button" id="code-copier" class="gros secondaire" style="width:auto;padding:8px 16px;margin:0" onclick="copierCode()" data-t="code_copier"></button>
+    </div>
+    <div id="code-etat" style="font-size:15px;font-weight:bold"></div>
+    <div style="font-size:14px;margin-top:4px" data-t="code_pourquoi"></div>
+  </div>
 
   <!-- ETAPE 0 : ACCUEIL -->
   <section class="etape" data-etape="0">
@@ -388,7 +396,13 @@ var T = {
   reprise_etape: { mg: "Nijanona tamin'ny dingana", fr: "Arrêt à l'étape" },
   reprise_continuer: { mg: "Hanohy", fr: "Continuer" },
   reprise_recommencer: { mg: "Hanomboka indray", fr: "Recommencer à zéro" },
-  code_affiche: { mg: "Kaody hamerenana (tadidio raha hanohy amin'ny finday hafa) :", fr: "Code de reprise (notez-le pour continuer sur un autre téléphone) :" },
+  code_affiche: { mg: "Ny kaody hamerenana ny valinao: soraty na adikao", fr: "Votre code de reprise : notez-le ou copiez-le" },
+  code_copier: { mg: "Adikao", fr: "Copier" },
+  code_copie: { mg: "Voaadika", fr: "Copié" },
+  code_pourquoi: { mg: "Raha miova finday na navigateur ianao (ohatra avy amin'ny WhatsApp mankany amin'ny Chrome), ity kaody ity no hamerenana ny valinao.", fr: "Si vous changez de téléphone ou de navigateur (par exemple de WhatsApp vers Chrome), ce code vous permet de retrouver vos réponses." },
+  code_etat_ok: { mg: "Voatahiry an-tserasera tamin'ny ", fr: "Enregistré en ligne à " },
+  code_etat_att: { mg: "Mbola tahirizina an-tserasera...", fr: "Enregistrement en ligne en cours..." },
+  code_etat_ko: { mg: "Tsy mbola voatahiry an-tserasera (tsy misy tambajotra). Aza akatona ity pejy ity.", fr: "Pas encore enregistré en ligne (pas de réseau). Gardez cette page ouverte." },
   code_titre: { mg: "Efa nanomboka tamin'ny finday hafa ianao?", fr: "Vous avez commencé sur un autre téléphone ?" },
   code_aide: { mg: "Ampidiro ny kaody hamerenana misy litera sy isa 8.", fr: "Saisissez votre code de reprise de 8 caractères." },
   code_ph: { mg: "Ohatra : K7X2QF9A", fr: "Exemple : K7X2QF9A" },
@@ -1409,7 +1423,7 @@ function changerLangue(l) {
   cLire(); cRemplirCommissions(); cDessiner();
   if (repriseEnCours()) proposerReprise();
   if (MODE === 'rapport' && DONNEES) construireRapport(DONNEES);
-  majBoutons(); if (etape === 8) relecture();
+  majBoutons(); majCodeAffiche(); if (etape === 8) relecture();
   sauver();
 }
 
@@ -1433,7 +1447,7 @@ function etatAvecCode() { var e = etatCourant(); e.code = codeBrouillon; return 
 function sauver() { ecrireStockage(CLE_BROUILLON, etatAvecCode()); programmerSauvegardeEnLigne(); }
 
 /* ===== Sauvegarde en ligne du brouillon ===== */
-var minuterieEnLigne = null, derniereEnvoyee = '';
+var minuterieEnLigne = null, derniereEnvoyee = '', heureSauvegarde = '', echecSauvegarde = false;
 function programmerSauvegardeEnLigne(immediat) {
   if (MODE !== 'participant' || etape < 1 || etape > 8) return;
   if (minuterieEnLigne && !immediat) return; // au plus une sauvegarde toutes les 15 secondes pendant la frappe
@@ -1444,12 +1458,31 @@ function sauverEnLigne() {
   if (!serveurDisponible() || !codeBrouillon) return;
   var e = etatAvecCode(); var t = JSON.stringify(e);
   if (t === derniereEnvoyee) return;
-  google.script.run.withSuccessHandler(function (r) { if (r && r.ok) derniereEnvoyee = t; }).withFailureHandler(function () {}).sauverBrouillon(codeBrouillon, e);
+  google.script.run.withSuccessHandler(function (r) {
+    if (r && r.ok) { derniereEnvoyee = t; echecSauvegarde = false; var d = new Date(); heureSauvegarde = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+    else echecSauvegarde = true;
+    majCodeAffiche();
+  }).withFailureHandler(function () { echecSauvegarde = true; majCodeAffiche(); }).sauverBrouillon(codeBrouillon, e);
 }
 function majCodeAffiche() {
   var b = document.getElementById('bloc-code');
   b.classList.toggle('cache', MODE !== 'participant' || etape < 1 || etape > 8 || !codeBrouillon);
   document.getElementById('code-valeur').textContent = codeBrouillon ? codeBrouillon.slice(0, 4) + ' ' + codeBrouillon.slice(4) : '';
+  var et = document.getElementById('code-etat');
+  if (echecSauvegarde) { et.textContent = tr('code_etat_ko'); et.style.color = '#a4262c'; }
+  else if (heureSauvegarde) { et.textContent = tr('code_etat_ok') + heureSauvegarde; et.style.color = '#1b6e3c'; }
+  else { et.textContent = tr('code_etat_att'); et.style.color = '#6b7280'; }
+}
+function copierCode() {
+  var c = codeBrouillon || ''; var b = document.getElementById('code-copier');
+  function ok() { var avant = b.textContent; b.textContent = tr('code_copie'); setTimeout(function () { b.textContent = tr('code_copier'); }, 1500); }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(c).then(ok, function () { copierSecours(c, ok); }); return; }
+  } catch (e) {}
+  copierSecours(c, ok);
+}
+function copierSecours(c, ok) {
+  try { var t = document.createElement('textarea'); t.value = c; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); t.setSelectionRange(0, 20); var r = document.execCommand('copy'); document.body.removeChild(t); if (r) ok(); } catch (e) {}
 }
 function reprendreParCode() {
   var code = document.getElementById('code_saisi').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
