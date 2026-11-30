@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="mg">
+<head>
+<script>
+/* Pont vers le classeur : meme interface que google.script.run, mais par fetch sans compte Google (evite l'erreur des comptes multiples). */
+(function () {
+  var EXEC = 'https://script.google.com/macros/s/AKfycbxGKtajIJ_JdQVj3lUkEQ-B45B77ALVGIwWeXmvsM8JY3aAY-RjAVPIrzPR1WW754Du/exec';
+  function mk(ok, ko) {
+    return new Proxy({}, { get: function (_, k) {
+      if (k === 'withSuccessHandler') return function (f) { return mk(f, ko); };
+      if (k === 'withFailureHandler') return function (f) { return mk(ok, f); };
+      if (typeof k !== 'string') return undefined;
+      return function () {
+        var args = Array.prototype.slice.call(arguments);
+        var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        var tm = setTimeout(function () { if (ctl) ctl.abort(); }, 60000);
+        fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: k, args: args }), signal: ctl ? ctl.signal : undefined })
+          .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+          .then(function (j) { clearTimeout(tm); if (j && j.__err) { if (ko) ko(new Error(j.__err)); } else if (ok) ok(j ? j.r : undefined); })
+          .catch(function (e) { clearTimeout(tm); if (ko) ko(e); });
+      };
+    } });
+  }
+  window.google = { script: { run: mk(null, null) } };
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fehin-kevitra Avaratra : fifidianana</title>
+<style>
+  :root { --noir:#111318; --fond:#F7F8FB; --gris:#5B6170; --rouge:#C8102E; --rouge-mg:#FC3D32; --vert:#007E3A; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; font-size:18px; line-height:1.45; color:var(--noir); background:var(--fond); }
+  header { background:#fff; padding:10px 16px 0; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  .entete { display:flex; align-items:center; gap:12px; }
+  .entete img { height:52px; width:auto; }
+  header h1 { font-size:16px; margin:0; line-height:1.25; }
+  header p { margin:2px 0 0; font-size:12px; color:var(--gris); }
+  .langues { display:flex; gap:8px; margin-top:8px; }
+  .langues button { flex:1; padding:6px; border:1px solid var(--vert); background:#fff; color:var(--vert); border-radius:6px; font-size:14px; }
+  .langues button.actif { background:var(--vert); color:#fff; font-weight:bold; }
+  .filet { height:4px; margin:10px -16px 0; background:linear-gradient(to bottom, var(--rouge-mg) 0 50%, var(--vert) 50% 100%); }
+  main { max-width:760px; margin:0 auto; padding:16px; }
+  h2 { font-size:21px; margin:6px 0 4px; border-bottom:3px solid var(--rouge-mg); padding-bottom:4px; }
+  h3 { font-size:18px; margin:14px 0 4px; }
+  .aide { color:var(--gris); font-size:15px; margin:4px 0 12px; }
+  .carte { background:#fff; border:1px solid #dde2ec; border-radius:10px; padding:14px; margin:12px 0; }
+  label.champ { display:block; font-weight:bold; margin:12px 0 6px; }
+  input[type=text], select, textarea, input[type=number] { width:100%; font-size:17px; padding:9px; border:1px solid #b9c2d4; border-radius:8px; background:#fff; font-family:inherit; }
+  textarea { min-height:70px; resize:vertical; }
+  .code { font-size:24px; letter-spacing:4px; text-transform:uppercase; text-align:center; }
+  .gros { font-size:18px; padding:13px; border-radius:10px; border:none; font-weight:bold; width:100%; margin-top:10px; background:var(--vert); color:#fff; }
+  .gros.sec { background:#e3e7ef; color:var(--noir); }
+  .gros[disabled] { opacity:.5; }
+  .onglets { display:flex; gap:6px; margin:10px 0; }
+  .onglets button { flex:1; padding:10px 4px; border:1px solid #b9c2d4; background:#fff; border-radius:8px; font-size:15px; font-weight:bold; }
+  .onglets button.actif { background:var(--vert); color:#fff; border-color:var(--vert); }
+  .cand { display:flex; gap:10px; align-items:flex-start; border:1px solid #b9c2d4; border-radius:8px; padding:10px 12px; background:#fff; margin:8px 0; cursor:pointer; }
+  .cand.coche { border-color:var(--vert); background:#eaf5ee; }
+  .cand input { width:24px; height:24px; margin:2px 0 0; accent-color:var(--vert); flex:0 0 auto; }
+  .cand small { display:block; color:var(--gris); font-size:13px; margin-top:3px; }
+  .compteur { font-weight:bold; color:var(--vert); margin:6px 0; }
+  .statut { padding:12px; border-radius:8px; margin:12px 0; }
+  .statut.ok { background:#e6f4ec; color:var(--vert); }
+  .statut.ko { background:#fbe9e9; color:var(--rouge); font-weight:bold; }
+  .statut.info { background:#fff6dc; color:#7a5a00; }
+  .cache { display:none; }
+  table.tab { border-collapse:collapse; width:100%; font-size:14px; background:#fff; margin:6px 0 12px; }
+  table.tab th, table.tab td { border:1px solid #dde2ec; padding:5px 7px; text-align:left; vertical-align:top; }
+  table.tab th { background:#eaf5ee; }
+  .ligne2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  details { margin:8px 0; }
+  summary { cursor:pointer; font-weight:bold; }
+  textarea.liste { font-family:monospace; font-size:15px; min-height:140px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="entete">
+    <img alt="" src="data:image/jpeg;base64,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">
+    <div><h1 data-t="titre"></h1><p data-t="soustitre"></p></div>
+  </div>
+  <div class="langues" id="langues">
+    <button type="button" id="btn-mg" onclick="changerLangue('mg')">Malagasy</button>
+    <button type="button" id="btn-fr" onclick="changerLangue('fr')">Français</button>
+  </div>
+  <div class="filet"></div>
+</header>
+<main>
+<section id="vote" class="cache">
+  <div id="v-accueil">
+    <h2 data-t="v_titre"></h2>
+    <div class="statut info" data-t="v_intro"></div>
+    <div class="carte">
+      <h3 data-t="o_titre"></h3>
+      <p class="aide" data-t="o_aide"></p>
+      <label class="champ" for="o_nom" data-t="o_nom"></label>
+      <input type="text" id="o_nom" maxlength="80" autocomplete="name">
+      <label class="champ" for="o_tel" data-t="o_tel"></label>
+      <input type="text" id="o_tel" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="034 00 000 00">
+      <label class="champ" for="o_region" data-t="v_qui"></label>
+      <select id="o_region"></select>
+      <label class="champ" for="o_district" data-t="v_district"></label>
+      <select id="o_district"></select>
+      <p class="aide" data-t="o_zone"></p>
+      <button type="button" class="gros" id="o_btn" onclick="voterOuvert()" data-t="o_btn"></button>
+      <div id="o_msg" class="statut info cache"></div>
+      <div id="o_err" class="statut ko cache"></div>
+    </div>
+    <details class="carte">
+      <summary data-t="o_avec_code"></summary>
+      <label class="champ" for="v_code" data-t="v_code_label"></label>
+      <input type="text" id="v_code" class="code" maxlength="12" autocomplete="off" autocapitalize="characters">
+      <button type="button" class="gros sec" onclick="entrer()" data-t="v_entrer"></button>
+      <div id="v_err" class="statut ko cache"></div>
+    </details>
+  </div>
+  <div id="v-scrutin" class="cache">
+    <h2 data-t="v_titre"></h2>
+    <p class="aide" id="v_qui"></p>
+    <div class="statut info" data-t="v_intro"></div>
+    <div id="v_clos" class="statut ko cache" data-t="v_clos"></div>
+    <div class="onglets" id="v_onglets"></div>
+    <div id="v_axe"></div>
+  </div>
+</section>
+<section id="gestion" class="cache">
+  <h2>Fehin-kevitra Avaratra : gestion du vote régional</h2>
+  <p class="aide">Page réservée au comité et aux rapporteurs. Ne pas diffuser le lien. Le vote est une consultation des délégués, non une décision officielle.</p>
+  <div class="carte" id="ph_carte">
+    <h3>Page d'accueil : phase en cours</h3>
+    <p class="aide" id="ph_etat"></p>
+    <div class="ligne2">
+      <button type="button" class="gros sec" onclick="fixerPhase('district')">Phase District</button>
+      <button type="button" class="gros" onclick="fixerPhase('region')">Phase Région</button>
+    </div>
+    <div id="ph_msg" class="statut ok cache"></div>
+  </div>
+  <div class="carte" id="zo_carte">
+    <h3>Vote ouvert : contrôle de la position du votant</h3>
+    <p class="aide" id="zo_etat"></p>
+    <p class="aide">Le contrôle lit la position GPS du téléphone, puis à défaut l\u2019adresse internet (imprécise à Madagascar, peut placer un votant à Antananarivo). Si des personnes sur place sont refusées à tort, passez en « Pays » ou « Aucun ». Les résultats séparent toujours votes avec code et votes ouverts.</p>
+    <div class="ligne2">
+      <button type="button" class="gros" onclick="fixerZone('strict')">Strict : 3 provinces</button>
+      <button type="button" class="gros sec" onclick="fixerZone('pays')">Pays : Madagascar</button>
+    </div>
+    <button type="button" class="gros sec" onclick="fixerZone('off')">Aucun contrôle</button>
+    <div id="zo_msg" class="statut ok cache"></div>
+  </div>
+  <details class="carte" open>
+    <summary>1. Codes des délégués (un code par personne)</summary>
+    <p class="aide">Chaque délégué reçoit un code personnel, remis en main propre ou par message privé par le rapporteur du District.</p>
+    <div class="ligne2">
+      <div><label class="champ">Région</label><select id="c_region"></select></div>
+      <div><label class="champ">District</label><select id="c_district"></select></div>
+    </div>
+    <label class="champ">Nombre de codes (1 à 60)</label>
+    <input type="number" id="c_n" value="10" min="1" max="60">
+    <button type="button" class="gros" onclick="creerCodes()">Créer les codes</button>
+    <div id="c_res" class="cache">
+      <p class="aide">Une ligne par délégué : code, puis son lien personnel. Copier tout le texte.</p>
+      <textarea id="c_liste" class="liste" readonly></textarea>
+      <button type="button" class="gros sec" onclick="selectionner('c_liste')">Sélectionner pour copier</button>
+    </div>
+    <div id="c_err" class="statut ko cache"></div>
+  </details>
+  <details class="carte">
+    <summary>2. Saisir une fiche de contribution de District</summary>
+    <p class="aide">Recopier ce qui est écrit sur la fiche signée. Le texte malagasy est la référence ; la traduction française est facultative et non officielle. Ne saisir ni noms ni numéros de téléphone.</p>
+    <div class="ligne2">
+      <div><label class="champ">Région</label><select id="f_region"></select></div>
+      <div><label class="champ">District</label><select id="f_district"></select></div>
+    </div>
+    <div class="ligne2">
+      <div><label class="champ">Date de la réunion</label><input type="text" id="f_date" placeholder="jj/mm/aaaa"></div>
+      <div><label class="champ">Nombre de présents</label><input type="text" id="f_presents"></div>
+    </div>
+    <div class="ligne2">
+      <div><label class="champ">dont Sages</label><input type="text" id="f_sages"></div>
+      <div><label class="champ">dont jeunes (18-35)</label><input type="text" id="f_jeunes"></div>
+    </div>
+    <div class="ligne2">
+      <div><label class="champ">dont femmes</label><input type="text" id="f_femmes"></div>
+      <div><label class="champ">Lien du scan de la fiche (https)</label><input type="text" id="f_scan"></div>
+    </div>
+    <div id="f_axes"></div>
+    <h3>Désaccords et réserves (Partie 7)</h3>
+    <textarea id="f_desaccord" placeholder="Sujet, position majoritaire, position minoritaire, nombre de personnes"></textarea>
+    <label class="champ"><input type="checkbox" id="f_remplacer"> Remplacer une fiche déjà saisie pour ce District (l'ancienne reste au Registre, statut « Nosoloina »)</label>
+    <button type="button" class="gros" onclick="envoyerFiche()">Enregistrer la fiche</button>
+    <div id="f_res" class="statut ok cache"></div>
+    <div id="f_err" class="statut ko cache"></div>
+  </details>
+  <details class="carte">
+    <summary>3. Résultats du vote d'une Région</summary>
+    <label class="champ">Région</label><select id="r_region"></select>
+    <button type="button" class="gros" onclick="afficherResultats()">Afficher les résultats</button>
+    <div id="r_err" class="statut ko cache"></div>
+    <div id="r_out"></div>
+  </details>
+</section>
+</main>
+<script>
+var MODE = 'vote'; if (MODE.charAt(0) === '%') MODE = 'vote';
+var CLE = ''; if (CLE.charAt(0) === '%') CLE = '';
+var CODE_URL = (new URLSearchParams(location.search).get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); if (CODE_URL.charAt(0) === '%') CODE_URL = '';
+var BASE_LIEN = 'https://cyberkelysoatra.github.io/sages-nord/';
+var LANG = 'mg';
+try { var lsl = localStorage.getItem('sages_vote_lang'); if (lsl === 'fr' || lsl === 'mg') LANG = lsl; } catch (e) {}
+var PROVINCES = [
+  { code: 'Antsiranana', regions: {
+    'DIANA': ['Antsiranana I', 'Antsiranana II', 'Ambilobe', 'Ambanja', 'Nosy Be'],
+    'SAVA': ['Sambava', 'Antalaha', 'Vohémar', 'Andapa'] } },
+  { code: 'Mahajanga', regions: {
+    'Boeny': ['Mahajanga I', 'Mahajanga II', 'Marovoay', 'Ambato-Boeny', 'Mitsinjo', 'Soalala'],
+    'Sofia': ['Antsohihy', 'Analalava', 'Bealanana', 'Befandriana Avaratra', 'Mandritsara', 'Mampikony', 'Port-Bergé (Boriziny)'],
+    'Betsiboka': ['Maevatanana', 'Tsaratanana', 'Kandreho'],
+    'Melaky': ['Maintirano', 'Antsalova', 'Besalampy', 'Morafenobe', 'Ambatomainty'] } },
+  { code: 'Toamasina', regions: {
+    'Atsinanana': ['Toamasina I', 'Toamasina II', 'Vohibinany (Brickaville)', 'Vatomandry', 'Mahanoro', 'Marolambo', 'Antanambao Manampotsy'],
+    'Analanjirofo': ['Fenoarivo Atsinanana', 'Soanierana Ivongo', 'Vavatenina', 'Nosy Boraha (Sainte-Marie)'],
+    'Ambatosoa': ['Maroantsetra', 'Mananara Avaratra'],
+    'Alaotra-Mangoro': ['Ambatondrazaka', 'Amparafaravola', 'Andilamena', "Anosibe An'ala", 'Moramanga'] } }
+];
+var REGIONS = {}, REGION_PROVINCE = {};
+PROVINCES.forEach(function (p) { for (var r in p.regions) { REGIONS[r] = p.regions[r]; REGION_PROVINCE[r] = p.code; } });
+var CODES_DISTRICTS = {
+  'Antsiranana I': 'ANT1', 'Antsiranana II': 'ANT2', 'Ambilobe': 'AMBL', 'Ambanja': 'AMBJ', 'Nosy Be': 'NB',
+  'Sambava': 'SAMB', 'Antalaha': 'ATLH', 'Vohémar': 'VOH', 'Andapa': 'ANDP',
+  'Mahajanga I': 'MJG1', 'Mahajanga II': 'MJG2', 'Marovoay': 'MRVY', 'Ambato-Boeny': 'ABBN', 'Mitsinjo': 'MTSJ', 'Soalala': 'SLL',
+  'Antsohihy': 'ATSH', 'Analalava': 'ANLV', 'Bealanana': 'BLNN', 'Befandriana Avaratra': 'BFDR', 'Mandritsara': 'MDTS', 'Mampikony': 'MPKN', 'Port-Bergé (Boriziny)': 'PBG',
+  'Maevatanana': 'MVTN', 'Tsaratanana': 'TSRT', 'Kandreho': 'KDRH',
+  'Maintirano': 'MTRN', 'Antsalova': 'ATSL', 'Besalampy': 'BSLP', 'Morafenobe': 'MRFB', 'Ambatomainty': 'ABMT',
+  'Toamasina I': 'TMS1', 'Toamasina II': 'TMS2', 'Vohibinany (Brickaville)': 'VHBN', 'Vatomandry': 'VTMD', 'Mahanoro': 'MHNR', 'Marolambo': 'MRLB', 'Antanambao Manampotsy': 'ATBM',
+  'Fenoarivo Atsinanana': 'FNRV', 'Soanierana Ivongo': 'SNIV', 'Vavatenina': 'VVTN', 'Nosy Boraha (Sainte-Marie)': 'NSBR',
+  'Maroantsetra': 'MRTS', 'Mananara Avaratra': 'MNNR',
+  'Ambatondrazaka': 'ABDZ', 'Amparafaravola': 'APFV', 'Andilamena': 'ADLM', "Anosibe An'ala": 'ASBA', 'Moramanga': 'MRMG'
+};
+var AXES = [
+  { code: 'A1', titre: { mg: "Tantara sy Jeografia", fr: "Histoire et géographie" } },
+  { code: 'A2', titre: { mg: "Fampandrosoana sy Sosialy", fr: "Développement et social" } },
+  { code: 'A3', titre: { mg: "Politika", fr: "Politique" } }
+];
+var T = {
+  titre: { mg: "Vovonan-drazana Avaratra", fr: "Vovonan-drazana du Nord" },
+  soustitre: { mg: "Fifidianana ho an'ny solontena", fr: "Consultation des délégués" },
+  v_titre: { mg: "Fifidianana ny soso-kevitra", fr: "Choix des propositions" },
+  v_intro: { mg: "Fanadihadiana ho an'ny solontena voatendry ao amin'ny Faritra ity. Tsy fanapahan-kevitra ofisialy ity ; ny valiny dia fototra ho an'ny komitin'ny Faritra.", fr: "Consultation des délégués de la Région. Ce n'est pas une décision officielle : les résultats servent de base au comité de la Région." },
+  v_code_label: { mg: "Ny kaodinao manokana (8 tarehintsoratra)", fr: "Votre code personnel (8 caractères)" },
+  v_entrer: { mg: "Hiditra", fr: "Entrer" },
+  v_err_code: { mg: "Kaody diso na tsy fantatra. Hamarino ny kaodinao.", fr: "Code inconnu. Vérifiez votre code." },
+  v_err_reseau: { mg: "Tsy nisy valiny avy amin'ny serivisy. Andramo indray.", fr: "Pas de réponse du serveur. Réessayez." },
+  v_qui: { mg: "Faritra", fr: "Région" },
+  v_district: { mg: "Distrika", fr: "District" },
+  v_clos: { mg: "Vita ny fifidianana. Tsy azo ovaina intsony ny valinao.", fr: "La consultation est close. Les réponses ne peuvent plus être modifiées." },
+  v_aide: { mg: "Fidio hatramin'ny telo ny soso-kevitra tohananao amin'ity lohahevitra ity.", fr: "Cochez au plus 3 propositions que vous soutenez pour cet axe." },
+  v_aucun: { mg: "Mbola tsy misy soso-kevitra ho an'ity lohahevitra ity. Miverena aoriana kely.", fr: "Aucune proposition pour cet axe pour le moment. Revenez plus tard." },
+  v_compteur: { mg: "Voafidy", fr: "Choisies" },
+  v_max: { mg: "Telo ihany no azo fidiana.", fr: "Vous ne pouvez choisir que 3 propositions." },
+  v_autre: { mg: "Soso-kevitra hafa (tsy voatery)", fr: "Autre proposition (facultatif)" },
+  v_com: { mg: "Fanamarihana na fanoherana (tsy voatery)", fr: "Commentaire ou désaccord (facultatif)" },
+  v_envoyer: { mg: "Alefa ny valiko", fr: "Envoyer ma réponse" },
+  v_ok: { mg: "Voaray ny valinao ho an'ity lohahevitra ity. Azonao havaozina raha mbola misokatra ny fifidianana.", fr: "Réponse enregistrée pour cet axe. Vous pouvez la modifier tant que la consultation est ouverte." },
+  v_ko: { mg: "Tsy voaray ny valinao. Andramo indray.", fr: "Réponse non enregistrée. Réessayez." },
+  o_titre: { mg: "Mifidiana (tsy mila kaody)", fr: "Voter (sans code)" },
+  o_aide: { mg: "Ampidiro ny anaranao sy ny laharan-telefaonina. Ny laharana iray dia mitovy amin'ny fifidianana iray ihany.", fr: "Indiquez votre nom et votre numéro de téléphone. Un numéro de téléphone correspond à une seule participation." },
+  o_nom: { mg: "Anarana sy fanampiny", fr: "Nom et prénom" },
+  o_tel: { mg: "Laharan-telefaonina", fr: "Numéro de téléphone" },
+  o_zone: { mg: "Ny fifidianana dia ho an'ireo ao amin'ny faritany Antsiranana, Mahajanga ary Toamasina ihany. Hojerena ny toerana misy anao rehefa mandefa.", fr: "Le vote est réservé aux personnes qui se trouvent dans les provinces d'Antsiranana, de Mahajanga et de Toamasina. Votre position est vérifiée à l'envoi." },
+  o_btn: { mg: "Hamarino ny toerana ary hifidy", fr: "Vérifier ma position et voter" },
+  o_verif: { mg: "Fanamarinana ny toerana misy anao... Ekeo ny fangatahana raha misy.", fr: "Vérification de votre position en cours... Acceptez la demande de localisation si elle apparaît." },
+  o_err_champs: { mg: "Fenoy ny anarana, ny laharan-telefaonina ary ny Distrika.", fr: "Renseignez votre nom, un numéro de téléphone valide et votre District." },
+  o_err_hors: { mg: "Tsy azo atao ny mifidy: ny toerana misy anao dia tsy ao amin'ny faritany Antsiranana, Mahajanga na Toamasina.", fr: "Vote impossible : votre position n'est pas dans les provinces d'Antsiranana, de Mahajanga ou de Toamasina." },
+  o_err_hors_ip: { mg: "Tsy azo antoka ny toerana hita amin'ny aterineto. Raha ao amin'ny faritany anao ianao, alefaso amin'ny finday misy GPS na antsoy ny komity.", fr: "Votre position déduite de la connexion internet est hors zone. Si vous êtes bien sur place, activez la localisation (GPS) de votre téléphone et réessayez, ou contactez le comité." },
+  o_err_inconnue: { mg: "Tsy hita ny toerana misy anao. Alefaso ny localisation (GPS) ao amin'ny finday ary ekeo ny fangatahana, avy eo andramo indray.", fr: "Votre position n'a pas pu être déterminée. Activez la localisation (GPS) de votre téléphone, acceptez la demande, puis réessayez." },
+  o_err_zone: { mg: "Tsy nekena ny toerana. Andramo indray.", fr: "Position non acceptée par le serveur. Réessayez." },
+  o_avec_code: { mg: "Manana kaody avy amin'ny komity aho", fr: "J'ai un code remis par le comité" },
+  o_code_vote: { mg: "Ny kaodinao (tehirizo mba hamaritana ny valinao)", fr: "Votre code (à conserver pour modifier votre réponse)" },
+  v_orig: { mg: "", fr: "(texte original en malagasy)" },
+  v_rang: { mg: "laharana", fr: "rang" }
+};
+function t(k) { var o = T[k]; return o ? (o[LANG] || o.mg) : k; }
+function el(tag, attrs) {
+  var e = document.createElement(tag);
+  for (var k in (attrs || {})) { if (k === 'class') e.className = attrs[k]; else if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); }
+  for (var i = 2; i < arguments.length; i++) { var c = arguments[i]; if (c === null || c === undefined) continue; e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }
+  return e;
+}
+function $(id) { return document.getElementById(id); }
+function srv(nom, args, ok, ko) {
+  if (!(typeof google !== 'undefined' && google.script && google.script.run)) { if (ko) ko(); return; }
+  var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { if (ko) ko(e); });
+  r[nom].apply(r, args);
+}
+function afficher(id, texte) { var e = $(id); e.textContent = texte; e.classList.remove('cache'); }
+function cacher(id) { $(id).classList.add('cache'); }
+function changerLangue(l) {
+  LANG = l; try { localStorage.setItem('sages_vote_lang', l); } catch (e) {}
+  document.documentElement.lang = l;
+  $('btn-mg').classList.toggle('actif', l === 'mg'); $('btn-fr').classList.toggle('actif', l === 'fr');
+  var n = document.querySelectorAll('[data-t]');
+  for (var i = 0; i < n.length; i++) n[i].textContent = t(n[i].getAttribute('data-t'));
+  if (MODE === 'vote' && S.data) { construireOnglets(); construireAxe(); infoQui(); }
+}
+var S = { data: null, code: '', axe: 'A1', choix: { A1: [], A2: [], A3: [] }, autre: { A1: '', A2: '', A3: '' }, com: { A1: '', A2: '', A3: '' } };
+function entrer() {
+  var c = $('v_code').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (c.length !== 8) { afficher('v_err', t('v_err_code')); return; }
+  cacher('v_err');
+  srv('lireVote', [c], function (r) {
+    if (!r || !r.ok) { afficher('v_err', t('v_err_code')); return; }
+    S.data = r; S.code = c;
+    ['A1', 'A2', 'A3'].forEach(function (a) {
+      var m = (r.mon && r.mon[a]) || {};
+      S.choix[a] = (m.refs || []).filter(function (x) { return x; }); S.autre[a] = m.autre || ''; S.com[a] = m.commentaire || '';
+    });
+    $('v-accueil').classList.add('cache'); $('v-scrutin').classList.remove('cache');
+    if (!r.ouvert) $('v_clos').classList.remove('cache');
+    infoQui(); construireOnglets(); construireAxe();
+  }, function () { afficher('v_err', t('v_err_reseau')); });
+}
+function infoQui() { $('v_qui').textContent = t('v_qui') + ' : ' + S.data.region + ' · ' + t('v_district') + ' : ' + S.data.district + (S.data.type === 'ouvert' ? '  |  ' + t('o_code_vote') + ' : ' + S.code : ''); }
+function construireOnglets() {
+  var o = $('v_onglets'); o.innerHTML = '';
+  AXES.forEach(function (a) {
+    var b = el('button', { type: 'button', text: a.titre[LANG] });
+    if (a.code === S.axe) b.className = 'actif';
+    b.onclick = function () { memoriser(); S.axe = a.code; construireOnglets(); construireAxe(); };
+    o.appendChild(b);
+  });
+}
+function memoriser() {
+  var a = S.axe, ta = $('v_autre_txt'), tc = $('v_com_txt');
+  if (ta) S.autre[a] = ta.value;
+  if (tc) S.com[a] = tc.value;
+}
+function construireAxe() {
+  var a = S.axe, zone = $('v_axe'); zone.innerHTML = '';
+  var liste = (S.data.axes && S.data.axes[a]) || [];
+  zone.appendChild(el('p', { class: 'aide', text: t('v_aide') }));
+  if (!liste.length) { zone.appendChild(el('div', { class: 'statut info', text: t('v_aucun') })); }
+  var compteur = el('div', { class: 'compteur' });
+  function majCompteur() { compteur.textContent = t('v_compteur') + ' : ' + S.choix[a].length + ' / 3'; }
+  liste.forEach(function (c) {
+    var cb = el('input', { type: 'checkbox' });
+    cb.checked = S.choix[a].indexOf(c.ref) >= 0;
+    if (!S.data.ouvert) cb.disabled = true;
+    var texte = (LANG === 'fr' && c.texte_fr) ? c.texte_fr : c.texte;
+    var meta = t('v_district') + ' ' + c.district + (c.rang ? ' · ' + t('v_rang') + ' ' + c.rang : '') + ' · ' + c.ref + ((LANG === 'fr' && !c.texte_fr) ? ' ' + t('v_orig') : '');
+    var boite = el('label', { class: 'cand' + (cb.checked ? ' coche' : '') }, cb, el('div', null, el('div', { text: texte }), el('small', { text: meta })));
+    cb.onchange = function () {
+      var i = S.choix[a].indexOf(c.ref);
+      if (cb.checked) {
+        if (S.choix[a].length >= 3) { cb.checked = false; alert(t('v_max')); return; }
+        if (i < 0) S.choix[a].push(c.ref);
+      } else if (i >= 0) S.choix[a].splice(i, 1);
+      boite.classList.toggle('coche', cb.checked); majCompteur();
+    };
+    zone.appendChild(boite);
+  });
+  majCompteur(); zone.appendChild(compteur);
+  zone.appendChild(el('label', { class: 'champ', text: t('v_autre') }));
+  var ta = el('textarea', { id: 'v_autre_txt' }); ta.value = S.autre[a]; if (!S.data.ouvert) ta.disabled = true; zone.appendChild(ta);
+  zone.appendChild(el('label', { class: 'champ', text: t('v_com') }));
+  var tc = el('textarea', { id: 'v_com_txt' }); tc.value = S.com[a]; if (!S.data.ouvert) tc.disabled = true; zone.appendChild(tc);
+  var btn = el('button', { type: 'button', class: 'gros', id: 'v_btn', text: t('v_envoyer') });
+  if (!S.data.ouvert) btn.disabled = true;
+  btn.onclick = function () {
+    memoriser(); btn.disabled = true; cacher('v_msg');
+    srv('enregistrerVote', [S.code, a, S.choix[a], S.autre[a], S.com[a]], function (r) {
+      btn.disabled = false;
+      var m = $('v_msg'); m.classList.remove('cache');
+      if (r && r.ok) { S.choix[a] = r.refs || S.choix[a]; m.className = 'statut ok'; m.textContent = t('v_ok'); }
+      else { m.className = 'statut ko'; m.textContent = (r && r.erreur === 'clos') ? t('v_clos') : t('v_ko'); }
+    }, function () { btn.disabled = false; var m = $('v_msg'); m.className = 'statut ko'; m.textContent = t('v_ko'); });
+  };
+  zone.appendChild(btn);
+  zone.appendChild(el('div', { id: 'v_msg', class: 'cache' }));
+}
+function remplirRegions(id) {
+  var s = $(id); s.innerHTML = '';
+  for (var r in REGIONS) s.appendChild(el('option', { value: r, text: r }));
+}
+function remplirDistricts(idRegion, idDistrict) {
+  var s = $(idDistrict); s.innerHTML = '';
+  (REGIONS[$(idRegion).value] || []).forEach(function (d) { s.appendChild(el('option', { value: d, text: d })); });
+}
+/* ===== v11 : vote ouvert avec controle de zone ===== */
+var ZONES = [
+  [[47.5,-11.5],[50.6,-11.5],[50.6,-15.4],[49.9,-15.4],[49.2,-14.9],[48.8,-14.45],[48.0,-14.25],[47.5,-14.25]],
+  [[43.5,-14.1],[48.0,-14.1],[49.0,-14.35],[49.4,-15.0],[49.3,-16.0],[48.6,-16.6],[48.0,-17.0],[47.8,-17.5],[46.9,-17.9],[46.5,-18.3],[46.3,-19.1],[44.5,-19.2],[43.5,-19.0]],
+  [[48.9,-15.0],[50.6,-15.0],[50.6,-20.5],[48.0,-20.5],[47.9,-19.6],[47.95,-18.6],[48.0,-17.8],[48.2,-17.2],[48.4,-16.4],[48.9,-15.7]]
+];
+function dansPoly(lon, lat, p) {
+  var dedans = false;
+  for (var i = 0, j = p.length - 1; i < p.length; j = i++) {
+    var xi = p[i][0], yi = p[i][1], xj = p[j][0], yj = p[j][1];
+    if (((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi)) dedans = !dedans;
+  }
+  return dedans;
+}
+function dansZone(lon, lat) { for (var i = 0; i < ZONES.length; i++) if (dansPoly(lon, lat, ZONES[i])) return true; return false; }
+function dansMada(lon, lat) { return lat < -11.8 && lat > -25.7 && lon > 43 && lon < 50.6; }
+function positionGPS(cb) {
+  var fini = false;
+  function fin(r) { if (fini) return; fini = true; clearTimeout(tm); cb(r); }
+  var tm = setTimeout(function () { fin(null); }, 11000);
+  try {
+    if (!navigator.geolocation) { fin(null); return; }
+    navigator.geolocation.getCurrentPosition(function (p) { fin({ lat: p.coords.latitude, lon: p.coords.longitude }); }, function () { fin(null); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+  } catch (e) { fin(null); }
+}
+function positionIP(cb) {
+  try {
+    var x = new XMLHttpRequest();
+    x.open('GET', 'https://ipwho.is/'); x.timeout = 8000;
+    x.onload = function () {
+      try { var j = JSON.parse(x.responseText); if (j && j.success !== false && j.latitude !== undefined && j.latitude !== null) { cb({ lat: j.latitude, lon: j.longitude, pays: j.country_code }); return; } } catch (e) {}
+      cb(null);
+    };
+    x.onerror = x.ontimeout = function () { cb(null); };
+    x.send();
+  } catch (e) { cb(null); }
+}
+// cb({ ok, via, raison })
+function verifierZone(mode, cb) {
+  if (mode === 'off') { cb({ ok: true, via: 'inconnu' }); return; }
+  positionGPS(function (g) {
+    if (g) {
+      var okG = mode === 'pays' ? dansMada(g.lon, g.lat) : dansZone(g.lon, g.lat);
+      cb(okG ? { ok: true, via: 'gps' } : { ok: false, raison: 'hors' }); return;
+    }
+    positionIP(function (ip) {
+      if (!ip) { cb({ ok: false, raison: 'inconnue' }); return; }
+      var okI = ip.pays === 'MG' && (mode === 'pays' ? true : dansZone(ip.lon, ip.lat));
+      cb(okI ? { ok: true, via: 'ip' } : { ok: false, raison: 'hors_ip' });
+    });
+  });
+}
+function voterOuvert() {
+  cacher('o_err'); cacher('o_msg');
+  var nom = $('o_nom').value.trim(), tel = $('o_tel').value.trim(), region = $('o_region').value, district = $('o_district').value;
+  if (nom.length < 2 || tel.replace(/\D/g, '').length < 9 || !district) { afficher('o_err', t('o_err_champs')); return; }
+  var b = $('o_btn'); b.disabled = true; afficher('o_msg', t('o_verif'));
+  function libere() { b.disabled = false; cacher('o_msg'); }
+  srv('modeZone', [], function (z) {
+    var mode = (z && z.mode) || 'strict';
+    verifierZone(mode, function (res) {
+      if (!res.ok) { libere(); afficher('o_err', t('o_err_' + res.raison)); return; }
+      srv('creerVoteurOuvert', [nom, tel, region, district, res.via], function (r) {
+        if (!r || !r.ok) { libere(); afficher('o_err', r && r.erreur === 'zone' ? t('o_err_zone') : (r && r.erreur === 'clos' ? t('v_clos') : t('o_err_champs'))); return; }
+        $('v_code').value = r.code; libere(); entrer();
+      }, function () { libere(); afficher('o_err', t('v_err_reseau')); });
+    });
+  }, function () { libere(); afficher('o_err', t('v_err_reseau')); });
+}
+function majZone(m) {
+  var lib = { strict: 'STRICT : seules les positions dans les provinces d\u2019Antsiranana, Mahajanga et Toamasina sont acceptées', pays: 'PAYS : toute position à Madagascar est acceptée', off: 'AUCUN contrôle de position' };
+  $('zo_etat').textContent = 'Contrôle actuel : ' + (lib[m] || m);
+}
+function fixerZone(m) {
+  srv('definirZone', [CLE, m], function (r) {
+    var e = $('zo_msg');
+    if (r && r.ok) { majZone(r.mode); e.className = 'statut ok'; e.textContent = 'Enregistré. S\u2019applique tout de suite aux nouveaux votants.'; } else { e.className = 'statut ko'; e.textContent = 'Non enregistré.'; }
+  }, function () { var e = $('zo_msg'); e.className = 'statut ko'; e.textContent = 'Pas de réponse du serveur.'; });
+}
+function majPhase(p) { $('ph_etat').textContent = 'Phase actuelle : ' + (p === 'region' ? 'RÉGION (le gros bouton de l\u2019accueil ouvre la saisie du code de vote)' : 'DISTRICT (le gros bouton de l\u2019accueil ouvre le questionnaire)') + '.'; }
+function fixerPhase(p) {
+  srv('definirPhase', [CLE, p], function (r) {
+    var m = $('ph_msg');
+    if (r && r.ok) { majPhase(r.phase); m.className = 'statut ok'; m.textContent = 'Phase enregistrée. Elle s\u2019applique tout de suite à la page d\u2019accueil.'; }
+    else { m.className = 'statut ko'; m.textContent = 'Phase non enregistrée.'; }
+  }, function () { var m = $('ph_msg'); m.className = 'statut ko'; m.textContent = 'Pas de réponse du serveur.'; });
+}
+function creerCodes() {
+  cacher('c_err'); cacher('c_res');
+  var region = $('c_region').value, district = $('c_district').value, n = parseInt($('c_n').value, 10) || 0;
+  srv('genererCodes', [CLE, region, district, n], function (r) {
+    if (!r || !r.ok) { afficher('c_err', 'Échec : ' + ((r && r.erreur) || 'inconnu')); return; }
+    $('c_liste').value = r.codes.map(function (c, i) { return (i + 1) + '. ' + c + '   ' + BASE_LIEN + '?mode=vote&code=' + c; }).join('\n');
+    $('c_res').classList.remove('cache');
+  }, function () { afficher('c_err', 'Pas de réponse du serveur.'); });
+}
+function selectionner(id) { var e = $(id); e.focus(); e.select(); try { document.execCommand('copy'); } catch (x) {} }
+var NB_PROP = 3, NB_CONSTAT = 3;
+function construireFiche() {
+  var z = $('f_axes'); z.innerHTML = '';
+  AXES.forEach(function (a) {
+    var c = el('div', { class: 'carte' }, el('h3', { text: a.code + ' : ' + a.titre.mg + ' (' + a.titre.fr + ')' }));
+    for (var i = 1; i <= NB_PROP; i++) {
+      c.appendChild(el('label', { class: 'champ', text: 'Proposition de rang ' + i + ' (malagasy)' }));
+      c.appendChild(el('textarea', { id: 'p_' + a.code + '_' + i }));
+      c.appendChild(el('details', null, el('summary', { text: 'Détails du rang ' + i + ' (facultatif)' }),
+        el('label', { class: 'champ', text: 'Traduction française (non officielle)' }), el('textarea', { id: 'p_' + a.code + '_' + i + '_fr' }),
+        el('label', { class: 'champ', text: 'Valeur ou pratique ancestrale concernée' }), el('input', { type: 'text', id: 'p_' + a.code + '_' + i + '_val' }),
+        el('label', { class: 'champ', text: 'Qui la porte' }), el('input', { type: 'text', id: 'p_' + a.code + '_' + i + '_qui' }),
+        el('label', { class: 'champ', text: 'Conditions de mise en oeuvre' }), el('input', { type: 'text', id: 'p_' + a.code + '_' + i + '_cond' })));
+    }
+    for (var j = 1; j <= NB_CONSTAT; j++) {
+      c.appendChild(el('label', { class: 'champ', text: 'Constat ' + j + ' (facultatif)' }));
+      c.appendChild(el('textarea', { id: 'k_' + a.code + '_' + j }));
+    }
+    z.appendChild(c);
+  });
+}
+function valeur(id) { var e = $(id); return e ? e.value.trim() : ''; }
+function envoyerFiche() {
+  cacher('f_err'); cacher('f_res');
+  var region = $('f_region').value, district = $('f_district').value, items = [];
+  AXES.forEach(function (a) {
+    for (var i = 1; i <= NB_PROP; i++) {
+      var tx = valeur('p_' + a.code + '_' + i); if (!tx) continue;
+      items.push({ axe: a.code, type: 'proposition', rang: i, texte: tx, texte_fr: valeur('p_' + a.code + '_' + i + '_fr'), valeur: valeur('p_' + a.code + '_' + i + '_val'),
+        porteur: valeur('p_' + a.code + '_' + i + '_qui'), conditions: valeur('p_' + a.code + '_' + i + '_cond') });
+    }
+    for (var j = 1; j <= NB_CONSTAT; j++) { var k = valeur('k_' + a.code + '_' + j); if (k) items.push({ axe: a.code, type: 'constat', rang: j, texte: k }); }
+  });
+  var d = valeur('f_desaccord'); if (d) items.push({ type: 'desaccord', texte: d });
+  if (!items.length) { afficher('f_err', 'Aucun texte saisi.'); return; }
+  var scan = valeur('f_scan');
+  if (scan && scan.indexOf('https://') !== 0) { afficher('f_err', 'Le lien du scan doit commencer par https://'); return; }
+  var payload = { code: CODES_DISTRICTS[district], province: REGION_PROVINCE[region], region: region, district: district, date_reunion: valeur('f_date'),
+    nb_presents: valeur('f_presents'), dont_sages: valeur('f_sages'), dont_jeunes: valeur('f_jeunes'), dont_femmes: valeur('f_femmes'), lien_scan: scan,
+    remplacer: $('f_remplacer').checked, items: items };
+  srv('enregistrerFiche', [CLE, payload], function (r) {
+    if (!r || !r.ok) {
+      afficher('f_err', r && r.erreur === 'deja' ? 'Une fiche est déjà saisie pour ce District (' + r.nb + ' lignes). Cochez « Remplacer » pour la remplacer.' : 'Échec : ' + ((r && r.erreur) || 'inconnu'));
+      return;
+    }
+    afficher('f_res', 'Fiche enregistrée. Références : ' + r.lignes.map(function (l) { return l.ref; }).join(', ') + (r.remplace ? ' (ancienne saisie remplacée)' : ''));
+  }, function () { afficher('f_err', 'Pas de réponse du serveur.'); });
+}
+function afficherResultats() {
+  cacher('r_err'); $('r_out').innerHTML = '';
+  srv('resultatsVote', [CLE, $('r_region').value], function (r) {
+    if (!r || !r.ok) { afficher('r_err', 'Échec : ' + ((r && r.erreur) || 'inconnu')); return; }
+    var o = $('r_out');
+    o.appendChild(el('p', { class: 'aide', text: 'Consultation ' + (r.ouvert ? 'ouverte' : 'close') + '. Résultat indicatif, non représentatif de la population : à lire avec le nombre de votants.' }));
+    o.appendChild(el('h3', { text: 'Participation par District (' + r.nb_codes_delegues + ' codes délégués, ' + r.nb_voteurs_ouverts + ' votants ouverts)' }));
+    var tp = el('table', { class: 'tab' }, el('tr', null, el('th', { text: 'District' }), el('th', { text: 'Codes remis' }), el('th', { text: 'Votants ouverts inscrits' }), el('th', { text: 'Ont voté' })));
+    for (var d in r.participation) tp.appendChild(el('tr', null, el('td', { text: d }), el('td', { text: String(r.participation[d].codes) }), el('td', { text: String(r.participation[d].ouverts || 0) }), el('td', { text: String(r.participation[d].votants) })));
+    o.appendChild(tp);
+    AXES.forEach(function (a) {
+      o.appendChild(el('h3', { text: a.code + ' : ' + a.titre.fr + ' (' + r.nb_votants[a.code] + ' votants)' }));
+      var l = r.axes[a.code];
+      if (!l.length) { o.appendChild(el('p', { class: 'aide', text: 'Aucune proposition candidate.' })); return; }
+      var tb = el('table', { class: 'tab' }, el('tr', null, el('th', { text: 'Voix' }), el('th', { text: 'dont code / ouvert' }), el('th', { text: 'Proposition' }), el('th', { text: 'Origine' }), el('th', { text: 'Par District' })));
+      l.forEach(function (x) {
+        var par = []; for (var dd in x.par_district) par.push(dd + ' : ' + x.par_district[dd]);
+        tb.appendChild(el('tr', null, el('td', { text: String(x.votes) }), el('td', { text: x.votes_delegues + ' / ' + x.votes_ouverts }), el('td', { text: x.texte + (x.texte_fr ? ' (' + x.texte_fr + ')' : '') }), el('td', { text: x.ref + ' · ' + x.district + (x.rang ? ' · rang ' + x.rang : '') }), el('td', { text: par.join(' ; ') })));
+      });
+      o.appendChild(tb);
+    });
+    if (r.autres.length) { o.appendChild(el('h3', { text: 'Autres propositions des délégués' })); r.autres.forEach(function (x) { o.appendChild(el('p', { text: x.axe + ' · ' + x.district + ' : ' + x.texte })); }); }
+    if (r.commentaires.length) { o.appendChild(el('h3', { text: 'Commentaires et désaccords' })); r.commentaires.forEach(function (x) { o.appendChild(el('p', { text: x.axe + ' · ' + x.district + ' : ' + x.texte })); }); }
+  }, function () { afficher('r_err', 'Pas de réponse du serveur.'); });
+}
+(function () {
+  changerLangue(LANG);
+  if (MODE === 'gestion') {
+    $('gestion').classList.remove('cache'); $('langues').classList.add('cache');
+    ['c_region', 'f_region', 'r_region'].forEach(remplirRegions);
+    $('c_region').onchange = function () { remplirDistricts('c_region', 'c_district'); };
+    $('f_region').onchange = function () { remplirDistricts('f_region', 'f_district'); };
+    remplirDistricts('c_region', 'c_district'); remplirDistricts('f_region', 'f_district');
+    construireFiche();
+    srv('lirePhase', [CLE], function (r) { if (r && r.ok) majPhase(r.phase); });
+    srv('lireZone', [CLE], function (r) { if (r && r.ok) majZone(r.mode); });
+  } else {
+    remplirRegions('o_region'); remplirDistricts('o_region', 'o_district');
+    $('o_region').onchange = function () { remplirDistricts('o_region', 'o_district'); };
+    $('vote').classList.remove('cache');
+    if (CODE_URL) { $('v_code').value = CODE_URL; entrer(); }
+  }
+})();
+</script>
+</body>
+</html>

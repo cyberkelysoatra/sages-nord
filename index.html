@@ -1,6 +1,30 @@
 <!DOCTYPE html>
 <html lang="mg">
 <head>
+<script>
+/* Pont vers le classeur : meme interface que google.script.run, mais par fetch sans compte Google (evite l'erreur des comptes multiples). */
+(function () {
+  var EXEC = 'https://script.google.com/macros/s/AKfycbxGKtajIJ_JdQVj3lUkEQ-B45B77ALVGIwWeXmvsM8JY3aAY-RjAVPIrzPR1WW754Du/exec';
+  function mk(ok, ko) {
+    return new Proxy({}, { get: function (_, k) {
+      if (k === 'withSuccessHandler') return function (f) { return mk(f, ko); };
+      if (k === 'withFailureHandler') return function (f) { return mk(ok, f); };
+      if (typeof k !== 'string') return undefined;
+      return function () {
+        var args = Array.prototype.slice.call(arguments);
+        var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        var tm = setTimeout(function () { if (ctl) ctl.abort(); }, 60000);
+        fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: k, args: args }), signal: ctl ? ctl.signal : undefined })
+          .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+          .then(function (j) { clearTimeout(tm); if (j && j.__err) { if (ko) ko(new Error(j.__err)); } else if (ok) ok(j ? j.r : undefined); })
+          .catch(function (e) { clearTimeout(tm); if (ko) ko(e); });
+      };
+    } });
+  }
+  window.google = { script: { run: mk(null, null) } };
+})();
+</script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fehin-kevitra Avaratra : omeo ny hevitrao</title>
@@ -19,31 +43,306 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://cyberkelysoatra.github.io/sages-nord/apercu.jpg">
 <link rel="icon" href="logo.jpg">
+<script>
+(function () {
+  var S = location.search, m = new URLSearchParams(S).get('mode');
+  if (m === 'form' || m === 'commission') location.replace('formulaire.html' + S);
+  else if (m === 'vote') location.replace('vote.html' + S);
+  else if (m === 'gestion' || m === 'rapport') location.replace('https://script.google.com/macros/s/AKfycbxGKtajIJ_JdQVj3lUkEQ-B45B77ALVGIwWeXmvsM8JY3aAY-RjAVPIrzPR1WW754Du/exec' + S);
+})();
+</script>
+
 <style>
-  body { margin:0; font-family: Arial, Helvetica, sans-serif; background:#fff; color:#111318; text-align:center; }
-  .filet { height:6px; background: linear-gradient(90deg, #FC3D32 50%, #007E3A 50%); }
-  main { max-width:560px; margin:0 auto; padding:28px 18px; }
-  img { max-width:100%; height:auto; }
-  h1 { font-size:22px; color:#5a1e12; margin:18px 0 6px; }
-  p { color:#444; margin:6px 0; }
-  a.bouton { display:inline-block; margin-top:22px; padding:14px 26px; background:#007E3A; color:#fff; border-radius:10px; text-decoration:none; font-size:18px; font-weight:bold; }
+  :root { --noir:#111318; --fond:#F7F8FB; --gris:#5B6170; --rouge:#C8102E; --rouge-mg:#FC3D32; --vert:#007E3A; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; font-size:18px; line-height:1.45; color:var(--noir); background:var(--fond); }
+  header { background:#fff; padding:10px 16px 0; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  .entete { display:flex; align-items:center; gap:12px; }
+  .entete img { height:52px; width:auto; }
+  header h1 { font-size:16px; margin:0; line-height:1.25; }
+  header p { margin:2px 0 0; font-size:12px; color:var(--gris); }
+  .langues { display:flex; gap:8px; margin-top:8px; }
+  .langues button { flex:1; padding:6px; border:1px solid var(--vert); background:#fff; color:var(--vert); border-radius:6px; font-size:14px; }
+  .langues button.actif { background:var(--vert); color:#fff; font-weight:bold; }
+  .filet { height:4px; margin:10px -16px 0; background:linear-gradient(to bottom, var(--rouge-mg) 0 50%, var(--vert) 50% 100%); }
+  main { max-width:760px; margin:0 auto; padding:16px; }
+  h2 { font-size:21px; margin:6px 0 4px; border-bottom:3px solid var(--rouge-mg); padding-bottom:4px; }
+  h3 { font-size:18px; margin:14px 0 4px; }
+  .aide { color:var(--gris); font-size:15px; margin:4px 0 12px; }
+  .carte { background:#fff; border:1px solid #dde2ec; border-radius:10px; padding:14px; margin:12px 0; }
+  label.champ { display:block; font-weight:bold; margin:12px 0 6px; }
+  input[type=text], select, textarea, input[type=number] { width:100%; font-size:17px; padding:9px; border:1px solid #b9c2d4; border-radius:8px; background:#fff; font-family:inherit; }
+  textarea { min-height:70px; resize:vertical; }
+  .code { font-size:24px; letter-spacing:4px; text-transform:uppercase; text-align:center; }
+  .gros { font-size:18px; padding:13px; border-radius:10px; border:none; font-weight:bold; width:100%; margin-top:10px; background:var(--vert); color:#fff; }
+  .gros.sec { background:#e3e7ef; color:var(--noir); }
+  .gros[disabled] { opacity:.5; }
+  .onglets { display:flex; gap:6px; margin:10px 0; }
+  .onglets button { flex:1; padding:10px 4px; border:1px solid #b9c2d4; background:#fff; border-radius:8px; font-size:15px; font-weight:bold; }
+  .onglets button.actif { background:var(--vert); color:#fff; border-color:var(--vert); }
+  .cand { display:flex; gap:10px; align-items:flex-start; border:1px solid #b9c2d4; border-radius:8px; padding:10px 12px; background:#fff; margin:8px 0; cursor:pointer; }
+  .cand.coche { border-color:var(--vert); background:#eaf5ee; }
+  .cand input { width:24px; height:24px; margin:2px 0 0; accent-color:var(--vert); flex:0 0 auto; }
+  .cand small { display:block; color:var(--gris); font-size:13px; margin-top:3px; }
+  .compteur { font-weight:bold; color:var(--vert); margin:6px 0; }
+  .statut { padding:12px; border-radius:8px; margin:12px 0; }
+  .statut.ok { background:#e6f4ec; color:var(--vert); }
+  .statut.ko { background:#fbe9e9; color:var(--rouge); font-weight:bold; }
+  .statut.info { background:#fff6dc; color:#7a5a00; }
+  .cache { display:none; }
+  table.tab { border-collapse:collapse; width:100%; font-size:14px; background:#fff; margin:6px 0 12px; }
+  table.tab th, table.tab td { border:1px solid #dde2ec; padding:5px 7px; text-align:left; vertical-align:top; }
+  table.tab th { background:#eaf5ee; }
+  .ligne2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  details { margin:8px 0; }
+  summary { cursor:pointer; font-weight:bold; }
+  textarea.liste { font-family:monospace; font-size:15px; min-height:140px; }
 </style>
 </head>
 <body>
-<div class="filet"></div>
+<header>
+  <div class="entete">
+    <img alt="" src="data:image/jpeg;base64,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">
+    <div><h1 data-t="titre"></h1><p data-t="soustitre"></p></div>
+  </div>
+  <div class="langues" id="langues">
+    <button type="button" id="btn-mg" onclick="changerLangue('mg')">Malagasy</button>
+    <button type="button" id="btn-fr" onclick="changerLangue('fr')">Français</button>
+  </div>
+  <div class="filet"></div>
+</header>
+<style>
+  .etapes { display:flex; align-items:flex-start; gap:2px; margin:14px 0 6px; }
+  .etape { flex:1; text-align:center; font-size:13px; color:var(--gris); line-height:1.25; }
+  .etape .rond { width:64px; height:64px; border-radius:50%; margin:0 auto 6px; display:flex; align-items:center; justify-content:center; background:#e3e7ef; border:3px solid #e3e7ef; }
+  .etape svg { width:34px; height:34px; fill:none; stroke:#5B6170; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .etape.fait .rond { background:var(--vert); border-color:var(--vert); }
+  .etape.fait svg { stroke:#fff; }
+  .etape.cours .rond { background:#fff; border-color:var(--vert); box-shadow:0 0 0 4px #cfe9d9; }
+  .etape.cours svg { stroke:var(--vert); }
+  .etape.cours { color:var(--noir); font-weight:bold; }
+  .fleche { align-self:center; color:#9aa3b5; font-size:26px; margin-top:-22px; }
+  a.gros { display:block; text-align:center; text-decoration:none; }
+  ul.liste { margin:4px 0 8px; padding-left:20px; }
+  ul.liste li { margin:5px 0; }
+  ul.liste small { display:block; color:var(--gris); font-size:13px; }
+  .petit { color:var(--gris); font-size:14px; }
+</style>
 <main>
-  <img src="logo.jpg" alt="Vovonan-drazana sy Raiamandreny ara-drazana" width="614" height="318">
-  <h1>Fehin-kevitra Avaratra : omeo ny hevitrao</h1>
-  <p>Faritany Antsiranana, Mahajanga, Toamasina</p>
-  <p id="msg">Eo am-panokafana ny taratasy fanontaniana...</p>
-  <a class="bouton" id="lien" href="https://script.google.com/macros/s/AKfycbxGKtajIJ_JdQVj3lUkEQ-B45B77ALVGIwWeXmvsM8JY3aAY-RjAVPIrzPR1WW754Du/exec">Hanokatra ny taratasy / Ouvrir le formulaire</a>
+  <h2 data-t="acc_h"></h2>
+  <div class="etapes" id="etapes"></div>
+  <div class="carte" id="explication"></div>
+  <div class="carte" id="action"></div>
+  <div class="carte">
+    <h3 data-t="dist_h"></h3>
+    <p class="aide" data-t="dist_aide"></p>
+    <select id="choix_district"></select>
+    <div id="fiche_out"></div>
+  </div>
+  <p class="petit" data-t="note"></p>
 </main>
 <script>
-  (function () {
-    var cible = document.getElementById('lien').href + (location.search || '');
-    document.getElementById('lien').href = cible;
-    setTimeout(function () { location.replace(cible); }, 600);
-  })();
+var PHASE = '%%PHASE%%'; if (PHASE.charAt(0) === '%') PHASE = 'district';
+var BASE_LIEN = 'https://cyberkelysoatra.github.io/sages-nord/';
+var LANG = 'mg';
+try { var lsl = localStorage.getItem('sages_vote_lang'); if (lsl === 'fr' || lsl === 'mg') LANG = lsl; } catch (e) {}
+var PROVINCES = [
+  { code: 'Antsiranana', regions: {
+    'DIANA': ['Antsiranana I', 'Antsiranana II', 'Ambilobe', 'Ambanja', 'Nosy Be'],
+    'SAVA': ['Sambava', 'Antalaha', 'Vohémar', 'Andapa'] } },
+  { code: 'Mahajanga', regions: {
+    'Boeny': ['Mahajanga I', 'Mahajanga II', 'Marovoay', 'Ambato-Boeny', 'Mitsinjo', 'Soalala'],
+    'Sofia': ['Antsohihy', 'Analalava', 'Bealanana', 'Befandriana Avaratra', 'Mandritsara', 'Mampikony', 'Port-Bergé (Boriziny)'],
+    'Betsiboka': ['Maevatanana', 'Tsaratanana', 'Kandreho'],
+    'Melaky': ['Maintirano', 'Antsalova', 'Besalampy', 'Morafenobe', 'Ambatomainty'] } },
+  { code: 'Toamasina', regions: {
+    'Atsinanana': ['Toamasina I', 'Toamasina II', 'Vohibinany (Brickaville)', 'Vatomandry', 'Mahanoro', 'Marolambo', 'Antanambao Manampotsy'],
+    'Analanjirofo': ['Fenoarivo Atsinanana', 'Soanierana Ivongo', 'Vavatenina', 'Nosy Boraha (Sainte-Marie)'],
+    'Ambatosoa': ['Maroantsetra', 'Mananara Avaratra'],
+    'Alaotra-Mangoro': ['Ambatondrazaka', 'Amparafaravola', 'Andilamena', "Anosibe An'ala", 'Moramanga'] } }
+];
+var REGIONS = {}, REGION_PROVINCE = {};
+PROVINCES.forEach(function (p) { for (var r in p.regions) { REGIONS[r] = p.regions[r]; REGION_PROVINCE[r] = p.code; } });
+var AXES = [
+  { code: 'A1', titre: { mg: "Tantara sy Jeografia", fr: "Histoire et géographie" } },
+  { code: 'A2', titre: { mg: "Fampandrosoana sy Sosialy", fr: "Développement et social" } },
+  { code: 'A3', titre: { mg: "Politika", fr: "Politique" } }
+];
+var ICONES = [
+  '<svg viewBox="0 0 48 48"><path d="M6 24 L24 8 L42 24"/><path d="M11 21 V40 H37 V21"/><path d="M20 40 V29 H28 V40"/></svg>',
+  '<svg viewBox="0 0 48 48"><path d="M24 43 C14 31 10 25 10 19 A14 14 0 0 1 38 19 C38 25 34 31 24 43 Z"/><circle cx="24" cy="19" r="5"/></svg>',
+  '<svg viewBox="0 0 48 48"><circle cx="24" cy="15" r="5"/><path d="M14 38 V32 A10 10 0 0 1 34 32 V38"/><circle cx="9" cy="21" r="3.5"/><path d="M3 36 V32 A6 6 0 0 1 10 26"/><circle cx="39" cy="21" r="3.5"/><path d="M45 36 V32 A6 6 0 0 0 38 26"/></svg>'
+];
+var T = {
+  titre: { mg: "Vovonan-drazana Avaratra", fr: "Vovonan-drazana du Nord" },
+  soustitre: { mg: "Fehin-kevitra Avaratra", fr: "Fehin-kevitra, Inter-région Nord" },
+  acc_h: { mg: "Aiza ny dingana ankehitriny?", fr: "Où en sommes-nous ?" },
+  e1: { mg: "1. Distrika", fr: "1. District" },
+  e2: { mg: "2. Faritra", fr: "2. Région" },
+  e3: { mg: "3. Fivoriana lehibe, 9 ka hatramin'ny 12 Desambra", fr: "3. Grand rassemblement, du 9 au 12 décembre" },
+  exp_district: {
+    mg: "Dingana ankehitriny: ny Distrika. Mivory ny Distrika tsirairay, mameno ny taratasy fandraisana anjara ary manao sonia izany. Raha te hanome hevitra ianao, fenoy ny taratasy fanontaniana amin'ny bokotra maitso lehibe etsy ambany. Avy eo jereo etsy ambany izay noraisin'ny Distrikanao.",
+    fr: "Étape en cours : les Districts. Chaque District se réunit, remplit sa fiche de contribution et la fait signer. Pour donner votre avis, remplissez le questionnaire avec le gros bouton vert ci-dessous. Ensuite, regardez plus bas ce que votre District a retenu."
+  },
+  exp_region: {
+    mg: "Dingana ankehitriny: ny Faritra. Misokatra ho an'ny rehetra ao amin'ny faritany Antsiranana, Mahajanga ary Toamasina ny fifidianana: mifidiana ao amin'ireo soso-kevitry ny Distrika, izay tohanao indrindra. Tsy mila kaody; ampidiro ny anaranao sy ny laharan-telefaoninao, hojerena ny toerana misy anao. Manomana ny adihevitra ao amin'ny Faritra ity fifidianana ity; tsy fanapahan-kevitra ofisialy.",
+    fr: "Étape en cours : la Région. Le vote est ouvert à toute personne se trouvant dans les provinces d'Antsiranana, de Mahajanga et de Toamasina : choisissez, parmi les propositions des Districts, celles que vous soutenez le plus. Aucun code n'est nécessaire ; indiquez votre nom et votre numéro de téléphone, votre position est vérifiée. Ce choix prépare le débat régional ; ce n'est pas une décision officielle."
+  },
+  btn_form: { mg: "Hameno ny taratasy fanontaniana", fr: "Remplir le questionnaire" },
+  code_label: { mg: "Ny kaodinao manokana (8 tarehintsoratra)", fr: "Votre code personnel (8 caractères)" },
+  btn_vote: { mg: "Hifidy", fr: "Voter" },
+  btn_code: { mg: "Manana kaody avy amin'ny komity aho", fr: "J'ai un code remis par le comité" },
+  code_aide: { mg: "Ny kaody dia ho an'ny solontena nahazo azy ihany; tsy voatery ho an'ny hafa.", fr: "Le code ne concerne que les délégués qui en ont reçu un ; il n'est pas obligatoire." },
+  code_err: { mg: "Soraty ny kaody misy 8 tarehintsoratra.", fr: "Saisissez le code à 8 caractères." },
+  dist_h: { mg: "Ny Distrikako", fr: "Mon District" },
+  dist_aide: { mg: "Fidio ny Distrikanao hahitana izay noraisina.", fr: "Choisissez votre District pour voir ce qui a été retenu." },
+  choisir: { mg: "- Fidio -", fr: "- Choisir -" },
+  charge: { mg: "Eo am-pakàna...", fr: "Chargement..." },
+  fiche_ok: { mg: "Voaray ny taratasy voasonian'ny Distrika.", fr: "La fiche signée du District est reçue." },
+  fiche_att: { mg: "Mbola andrasana ny taratasy voasonian'ny Distrika. Ny taratasy voasonia no manan-kery.", fr: "La fiche signée du District est attendue. C'est la fiche signée qui fait foi." },
+  reunion: { mg: "Fivoriana", fr: "Réunion" },
+  presents: { mg: "Mpandray anjara", fr: "Présents" },
+  sages: { mg: "Raiamandreny", fr: "Sages" },
+  jeunes: { mg: "Tanora", fr: "Jeunes" },
+  femmes: { mg: "Vehivavy", fr: "Femmes" },
+  props: { mg: "Soso-kevitra laharam-pahamehana", fr: "Propositions prioritaires" },
+  constats: { mg: "Fanamarihana (constats)", fr: "Constats" },
+  desaccords: { mg: "Tsy fitovian-kevitra voasoratra", fr: "Désaccords notés" },
+  avis: { mg: "hevitra an-tserasera voaray avy amin'ity Distrika ity (fanazavana fotsiny)", fr: "avis en ligne reçus de ce District (éclairage seulement)" },
+  eclairage_h: { mg: "Izay hita tamin'ny hevitra an-tserasera (fanazavana fotsiny)", fr: "Ce que les avis en ligne font ressortir (éclairage seulement)" },
+  orig: { mg: "", fr: "(texte original en malagasy)" },
+  aucun: { mg: "Tsy mbola misy.", fr: "Rien pour le moment." },
+  reseau: { mg: "Tsy nisy valiny avy amin'ny serivisy. Andramo indray.", fr: "Pas de réponse du serveur. Réessayez." },
+  note: { mg: "Fanadihadiana ho an'ny solontena ity, tsy fanapahan-kevitra ofisialy.", fr: "Il s'agit d'une consultation, et non d'une décision officielle." }
+};
+function t(k) { var o = T[k]; return o ? (o[LANG] || o.mg) : k; }
+function el(tag, attrs) {
+  var e = document.createElement(tag);
+  for (var k in (attrs || {})) { if (k === 'class') e.className = attrs[k]; else if (k === 'text') e.textContent = attrs[k]; else if (k === 'html') e.innerHTML = attrs[k]; else e.setAttribute(k, attrs[k]); }
+  for (var i = 2; i < arguments.length; i++) { var c = arguments[i]; if (c === null || c === undefined) continue; e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }
+  return e;
+}
+function $(id) { return document.getElementById(id); }
+function srv(nom, args, ok, ko) {
+  if (!(typeof google !== 'undefined' && google.script && google.script.run)) { if (ko) ko(); return; }
+  var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { if (ko) ko(e); });
+  r[nom].apply(r, args);
+}
+var DERNIER = null;
+function changerLangue(l) {
+  LANG = l; try { localStorage.setItem('sages_vote_lang', l); } catch (e) {}
+  document.documentElement.lang = l;
+  $('btn-mg').classList.toggle('actif', l === 'mg'); $('btn-fr').classList.toggle('actif', l === 'fr');
+  var n = document.querySelectorAll('[data-t]');
+  for (var i = 0; i < n.length; i++) n[i].textContent = t(n[i].getAttribute('data-t'));
+  construireEtapes(); construireAction();
+  var s = $('choix_district'); if (s.options.length) s.options[0].textContent = t('choisir');
+  if (DERNIER) rendreFiche(DERNIER);
+}
+function construireEtapes() {
+  var c = $('etapes'); c.textContent = '';
+  var etat = PHASE === 'region' ? ['fait', 'cours', ''] : ['cours', '', ''];
+  for (var i = 0; i < 3; i++) {
+    if (i) c.appendChild(el('div', { class: 'fleche', text: '›' }));
+    c.appendChild(el('div', { class: 'etape ' + etat[i] }, el('div', { class: 'rond', html: ICONES[i] }), el('div', { text: t('e' + (i + 1)) })));
+  }
+  $('explication').textContent = t(PHASE === 'region' ? 'exp_region' : 'exp_district');
+}
+function construireAction() {
+  var a = $('action'); a.textContent = '';
+  if (PHASE === 'region') {
+    a.appendChild(el('a', { class: 'gros', target: '_top', href: BASE_LIEN + '?mode=vote', text: t('btn_vote') }));
+    var inp = el('input', { type: 'text', id: 'acc_code', class: 'code', maxlength: '12', autocomplete: 'off', autocapitalize: 'characters' });
+    var err = el('div', { class: 'statut ko cache', id: 'acc_err', text: t('code_err') });
+    var b = el('button', { type: 'button', class: 'gros sec', text: t('btn_vote') });
+    b.onclick = function () {
+      var c = inp.value.toUpperCase().replace(/\s/g, '');
+      if (c.length !== 8) { err.classList.remove('cache'); return; }
+      window.open(BASE_LIEN + '?mode=vote&code=' + encodeURIComponent(c), '_top');
+    };
+    var d = el('details', { class: 'petit' }, el('summary', { text: t('btn_code') }));
+    d.appendChild(el('label', { class: 'champ', for: 'acc_code', text: t('code_label') }));
+    d.appendChild(inp); d.appendChild(b); d.appendChild(err);
+    d.appendChild(el('p', { class: 'petit', text: t('code_aide') }));
+    a.appendChild(d);
+  } else {
+    a.appendChild(el('a', { class: 'gros', target: '_top', href: BASE_LIEN + '?mode=form', text: t('btn_form') }));
+  }
+}
+function remplirDistricts() {
+  var s = $('choix_district'); s.textContent = '';
+  s.appendChild(el('option', { value: '', text: t('choisir') }));
+  PROVINCES.forEach(function (p) { for (var r in p.regions) {
+    var g = el('optgroup', { label: r });
+    p.regions[r].forEach(function (d) { g.appendChild(el('option', { value: d, text: d })); });
+    s.appendChild(g);
+  } });
+  s.onchange = function () { chargerDistrict(s.value); };
+}
+function chargerDistrict(d) {
+  DERNIER = null;
+  var o = $('fiche_out'); o.textContent = '';
+  if (!d) return;
+  o.appendChild(el('p', { class: 'aide', text: t('charge') }));
+  srv('ficheDistrict', [d], function (r) {
+    if (!r || !r.ok) { o.textContent = ''; o.appendChild(el('div', { class: 'statut ko', text: t('reseau') })); return; }
+    DERNIER = r; rendreFiche(r);
+  }, function () { o.textContent = ''; o.appendChild(el('div', { class: 'statut ko', text: t('reseau') })); });
+}
+function texteDe(x) { return (LANG === 'fr' && x.texte_fr) ? x.texte_fr : x.texte; }
+function listeAxes(titre, parAxe) {
+  var frag = document.createDocumentFragment();
+  if (titre) frag.appendChild(el('h3', { text: titre }));
+  AXES.forEach(function (a) {
+    var l = parAxe[a.code] || [];
+    frag.appendChild(el('p', { class: 'petit', text: a.code + ' : ' + a.titre[LANG] }));
+    if (!l.length) { frag.appendChild(el('p', { class: 'aide', text: t('aucun') })); return; }
+    var ul = el('ul', { class: 'liste' });
+    l.forEach(function (x) {
+      var li = el('li', { text: (x.rang ? x.rang + '. ' : '') + texteDe(x) });
+      if (LANG === 'fr' && !x.texte_fr && t('orig')) li.appendChild(el('small', { text: t('orig') }));
+      ul.appendChild(li);
+    });
+    frag.appendChild(ul);
+  });
+  return frag;
+}
+function rendreFiche(r) {
+  var o = $('fiche_out'); o.textContent = '';
+  if (r.signee) {
+    o.appendChild(el('div', { class: 'statut ok', text: t('fiche_ok') }));
+    var f = r.fiche || {}, bits = [];
+    if (f.date_reunion) bits.push(t('reunion') + ' : ' + f.date_reunion);
+    if (f.nb_presents) bits.push(t('presents') + ' : ' + f.nb_presents);
+    if (f.dont_sages) bits.push(t('sages') + ' : ' + f.dont_sages);
+    if (f.dont_jeunes) bits.push(t('jeunes') + ' : ' + f.dont_jeunes);
+    if (f.dont_femmes) bits.push(t('femmes') + ' : ' + f.dont_femmes);
+    if (bits.length) o.appendChild(el('p', { class: 'petit', text: bits.join(' | ') }));
+    o.appendChild(listeAxes(t('props'), r.props));
+    o.appendChild(listeAxes(t('constats'), r.constats));
+    if (r.desaccords) o.appendChild(el('p', { class: 'petit', text: t('desaccords') + ' : ' + r.desaccords }));
+  } else {
+    o.appendChild(el('div', { class: 'statut info', text: t('fiche_att') }));
+    o.appendChild(el('p', { class: 'petit', text: r.avis + ' ' + t('avis') }));
+    var n = 0; AXES.forEach(function (a) { n += (r.eclairage[a.code] || []).length; });
+    if (n) {
+      var d = el('details', {}, el('summary', { text: t('eclairage_h') }));
+      d.appendChild(listeAxes('', r.eclairage));
+      o.appendChild(d);
+    }
+  }
+}
+(function () {
+  remplirDistricts();
+  var cache = ''; try { cache = localStorage.getItem('sages_phase') || ''; } catch (e) {}
+  if (cache === 'region' || cache === 'district') { PHASE = cache; changerLangue(LANG); }
+  google.script.run.withSuccessHandler(function (r) {
+    if (r && r.ok && (r.phase === 'region' || r.phase === 'district')) {
+      try { localStorage.setItem('sages_phase', r.phase); } catch (e) {}
+      if (r.phase !== PHASE || !cache) { PHASE = r.phase; changerLangue(LANG); }
+    } else if (!cache) { changerLangue(LANG); }
+  }).withFailureHandler(function () { if (!cache) changerLangue(LANG); }).phasePublic();
+})();
 </script>
 </body>
 </html>

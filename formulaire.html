@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="mg">
+<head>
+<script>
+/* Pont vers le classeur : meme interface que google.script.run, mais par fetch sans compte Google (evite l'erreur des comptes multiples). */
+(function () {
+  var EXEC = 'https://script.google.com/macros/s/AKfycbxGKtajIJ_JdQVj3lUkEQ-B45B77ALVGIwWeXmvsM8JY3aAY-RjAVPIrzPR1WW754Du/exec';
+  function mk(ok, ko) {
+    return new Proxy({}, { get: function (_, k) {
+      if (k === 'withSuccessHandler') return function (f) { return mk(f, ko); };
+      if (k === 'withFailureHandler') return function (f) { return mk(ok, f); };
+      if (typeof k !== 'string') return undefined;
+      return function () {
+        var args = Array.prototype.slice.call(arguments);
+        var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        var tm = setTimeout(function () { if (ctl) ctl.abort(); }, 60000);
+        fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: k, args: args }), signal: ctl ? ctl.signal : undefined })
+          .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+          .then(function (j) { clearTimeout(tm); if (j && j.__err) { if (ko) ko(new Error(j.__err)); } else if (ok) ok(j ? j.r : undefined); })
+          .catch(function (e) { clearTimeout(tm); if (ko) ko(e); });
+      };
+    } });
+  }
+  window.google = { script: { run: mk(null, null) } };
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vovonan-drazana Avaratra : hevitrao</title>
+<style>
+  :root { --bleu:#AABBD7; --or:#007E3A; --noir:#111318; --fond:#F7F8FB; --gris:#5B6170; --rouge:#C8102E; --vert:#007E3A; --rouge-mg:#FC3D32; --vert-mg:#007E3A; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; font-size:18px; line-height:1.45; color:var(--noir); background:var(--fond); }
+  header { background:#fff; color:var(--noir); padding:10px 16px 0; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  @media (max-width:480px) { header h1 { font-size:14px; } header p { font-size:11px; } .entete img { height:48px; } }
+  .entete { display:flex; align-items:center; gap:12px; }
+  .entete img { height:56px; width:auto; flex:0 0 auto; }
+  header h1 { font-size:16px; margin:0; font-weight:bold; line-height:1.25; }
+  header p { margin:2px 0 0; font-size:12px; color:var(--gris); }
+  .langues { display:flex; gap:8px; margin-top:8px; }
+  .langues button { flex:1; padding:6px; border:1px solid var(--vert-mg); background:#fff; color:var(--vert-mg); border-radius:6px; font-size:14px; }
+  .langues button.actif { background:var(--vert-mg); color:#fff; font-weight:bold; }
+  .filet { height:4px; margin:10px -16px 0; background:linear-gradient(to bottom, var(--rouge-mg) 0 50%, var(--vert-mg) 50% 100%); }
+  .barre { height:4px; background:#e6e9ef; margin:0 -16px; }
+  .barre div { height:4px; background:var(--vert-mg); width:0; transition:width .3s; }
+  main { max-width:680px; margin:0 auto; padding:16px; }
+  #bandeau { position:fixed; top:0; left:0; right:0; z-index:50; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.12); transform:translateY(-110%); transition:transform .25s ease; }
+  #bandeau.visible { transform:translateY(0); }
+  #bandeau .ligne { display:flex; align-items:center; gap:10px; padding:6px 14px; max-width:680px; margin:0 auto; }
+  #bandeau img { height:34px; width:auto; }
+  #bandeau strong { font-size:15px; }
+  #bandeau .filet { margin:0; }
+  #bandeau .barre { margin:0; }
+  @media print { #bandeau { display:none !important; } }
+  .etape { display:none; }
+  .etape.visible { display:block; }
+  h2 { font-size:21px; margin:6px 0 4px; border-bottom:3px solid var(--rouge-mg); padding-bottom:4px; }
+  .aide { color:var(--gris); font-size:15px; margin:4px 0 14px; }
+  .carte { background:#fff; border:1px solid #dde2ec; border-radius:10px; padding:14px; margin:12px 0; }
+  label { display:block; font-weight:bold; margin:12px 0 6px; }
+  label .opt { font-weight:normal; color:var(--gris); font-size:14px; }
+  input[type=text], input[type=tel], select, textarea { width:100%; font-size:18px; padding:10px; border:1px solid #b9c2d4; border-radius:8px; background:#fff; font-family:inherit; }
+  textarea { min-height:96px; resize:vertical; }
+  .choix { display:flex; flex-wrap:wrap; gap:8px; }
+  .choix label { font-weight:normal; margin:0; border:1px solid #b9c2d4; border-radius:8px; padding:10px 12px; background:#fff; display:flex; align-items:center; gap:8px; cursor:pointer; }
+  .choix input { width:22px; height:22px; margin:0; }
+  .choix label.coche { border-color:var(--vert-mg); background:#eaf5ee; }
+  .choix input { accent-color:var(--vert-mg); }
+  .prop { border-left:5px solid var(--vert-mg); }
+  .prop .tete { display:flex; justify-content:space-between; align-items:center; font-weight:bold; }
+  .prop .tete button { font-size:15px; padding:4px 10px; margin-left:4px; border:1px solid #b9c2d4; background:#fff; border-radius:6px; }
+  .actions { display:flex; gap:10px; margin:22px 0 40px; }
+  .actions button, .gros { flex:1; font-size:19px; padding:14px; border-radius:10px; border:none; font-weight:bold; }
+  .primaire { background:var(--vert-mg); color:#fff; }
+  .secondaire { background:#e3e7ef; color:var(--noir); }
+  .ajout { background:#fff; border:2px dashed var(--vert-mg); color:var(--noir); width:100%; padding:12px; border-radius:10px; font-size:17px; }
+  .erreur { color:var(--rouge); font-weight:bold; margin-top:8px; }
+  .statut { padding:12px; border-radius:8px; margin:12px 0; }
+  .statut.ok { background:#e6f4ec; color:var(--vert); }
+  .statut.attente { background:#fff6dc; color:#7a5a00; }
+  .statut.ko { background:#fbe9e9; color:var(--rouge); }
+  .recu { font-size:30px; letter-spacing:3px; font-weight:bold; text-align:center; margin:10px 0; }
+  .relu dt { font-weight:bold; margin-top:10px; }
+  .relu dd { margin:2px 0 0 0; white-space:pre-wrap; }
+  .micro { background:#eef2f9; border-radius:8px; padding:10px; font-size:15px; }
+  .cache { display:none; }
+  .stat { display:grid; grid-template-columns: 1fr 90px 78px; gap:8px; align-items:center; margin:5px 0; font-size:15px; }
+  .stat.zero { color:#9aa0ab; }
+  .stat-barre { background:#eef2f9; height:10px; border-radius:5px; overflow:hidden; }
+  .stat-barre span { display:block; height:10px; background:var(--vert-mg); }
+  .stat-nb { text-align:right; white-space:nowrap; }
+  table.tab { border-collapse:collapse; width:100%; font-size:15px; background:#fff; }
+  table.tab th, table.tab td { border:1px solid #dde2ec; padding:6px 8px; text-align:left; }
+  table.tab th { background:#eaf5ee; }
+  #rapport h2 { font-size:20px; }
+  @media print { body.imprimer-fk #rapport > *:not(#fk-voamarina) { display:none !important; } header, .sans-impression, #actions, #file-attente { display:none !important; } body { background:#fff; font-size:13px; } .carte { break-inside:avoid; border:none; padding:6px 0; } details { display:block; } details > * { display:block; } main { max-width:none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="entete">
+    <img alt="Vovonan-drazana sy Raiamandreny ara-drazana" src="data:image/jpeg;base64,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">
+    <div><h1 data-t="titre"></h1><p data-t="soustitre"></p></div>
+  </div>
+  <div class="langues">
+    <button type="button" id="btn-mg" onclick="changerLangue('mg')">Malagasy</button>
+    <button type="button" id="btn-fr" onclick="changerLangue('fr')">Français</button>
+  </div>
+  <div class="filet"></div>
+  <div class="barre"><div id="progres"></div></div>
+</header>
+<div id="bandeau" aria-hidden="true">
+  <div class="ligne"><img id="bandeau-logo" alt=""><strong>Fehin-kevitra Avaratra</strong></div>
+  <div class="filet"></div>
+  <div class="barre"><div id="progres2"></div></div>
+</div>
+
+<main>
+  <div id="file-attente" class="statut attente cache"></div>
+  <div id="bandeau-reprise" class="statut attente cache">
+    <strong data-t="reprise_titre"></strong>
+    <p style="margin:6px 0 10px" id="reprise-detail"></p>
+    <div style="display:flex;gap:8px">
+      <button type="button" class="gros primaire" onclick="repriseContinuer()" data-t="reprise_continuer"></button>
+      <button type="button" class="gros secondaire" onclick="repriseRecommencer()" data-t="reprise_recommencer"></button>
+    </div>
+  </div>
+  <div id="bloc-code" class="micro cache" style="margin-bottom:10px"><span data-t="code_affiche"></span> <strong id="code-valeur" style="letter-spacing:2px"></strong></div>
+
+  <!-- ETAPE 0 : ACCUEIL -->
+  <section class="etape" data-etape="0">
+    <h2 data-t="accueil_titre"></h2>
+    <p data-t="accueil_texte"></p>
+    <div class="carte">
+      <p data-t="regle_1"></p>
+      <p data-t="regle_2"></p>
+      <p data-t="regle_3"></p>
+    </div>
+    <p class="micro" data-t="micro"></p>
+    <details class="carte" id="bloc-reprise-code">
+      <summary style="font-weight:bold;cursor:pointer" data-t="code_titre"></summary>
+      <p class="aide" data-t="code_aide"></p>
+      <input type="text" id="code_saisi" autocomplete="off" style="text-transform:uppercase;letter-spacing:2px" data-ph="code_ph">
+      <button type="button" class="gros secondaire" style="width:100%;margin-top:8px" onclick="reprendreParCode()" data-t="code_bouton"></button>
+      <div id="code-statut" class="statut cache"></div>
+    </details>
+    <label data-t="parcours"></label>
+    <div class="choix" id="parcours"></div>
+    <div class="choix" style="margin-top:14px"><label><input type="checkbox" id="consentement"> <span data-t="consentement"></span></label></div>
+    <div class="erreur cache" id="err-0" data-t="err_consentement"></div>
+  </section>
+
+  <!-- ETAPE 1 : IDENTIFICATION -->
+  <section class="etape" data-etape="1">
+    <h2 data-t="id_titre"></h2>
+    <label for="region" data-t="region"></label>
+    <select id="region"></select>
+    <label for="district" data-t="district"></label>
+    <select id="district"></select>
+    <input type="text" id="district_autre" class="cache" data-ph="district_autre">
+    <label for="commune"><span data-t="commune"></span> <span class="opt" data-t="facultatif"></span></label>
+    <input type="text" id="commune">
+    <label for="fokontany"><span data-t="fokontany"></span> <span class="opt" data-t="facultatif"></span></label>
+    <input type="text" id="fokontany">
+    <label data-t="role"></label>
+    <div class="choix" id="role"></div>
+    <input type="text" id="role_autre" class="cache" data-ph="role_autre">
+    <label data-t="sexe"></label>
+    <div class="choix" id="sexe"></div>
+    <label data-t="age"></label>
+    <div class="choix" id="age"></div>
+    <label for="nom"><span data-t="nom"></span> <span class="opt" data-t="facultatif"></span></label>
+    <input type="text" id="nom">
+    <label for="telephone"><span data-t="telephone"></span> <span class="opt" data-t="facultatif"></span></label>
+    <input type="tel" id="telephone">
+    <div id="bloc-recu-precedent" class="cache">
+      <label for="recu_precedent"><span data-t="recu_precedent"></span> <span class="opt" data-t="facultatif"></span></label>
+      <input type="text" id="recu_precedent">
+    </div>
+    <div class="carte">
+      <label data-t="assiste"></label>
+      <div class="choix" id="saisie_assistee"></div>
+      <input type="text" id="saisi_par" class="cache" data-ph="saisi_par">
+    </div>
+    <div class="erreur cache" id="err-1" data-t="err_identification"></div>
+  </section>
+
+  <!-- ETAPES 2 A 4 : AXES (construites par le script) -->
+  <section class="etape" data-etape="2" id="axe-1"></section>
+  <section class="etape" data-etape="3" id="axe-2"></section>
+  <section class="etape" data-etape="4" id="axe-3"></section>
+
+  <!-- ETAPES 5 ET 6 : VOLET FEHIN-KEVITRA (construites par le script) -->
+  <section class="etape" data-etape="5" id="volet-A"></section>
+  <section class="etape" data-etape="6" id="volet-B"></section>
+
+  <!-- ETAPE 7 : PATRIMOINE -->
+  <section class="etape" data-etape="7">
+    <h2 data-t="pat_titre"></h2>
+    <p class="aide" data-t="pat_aide"></p>
+    <div id="patrimoine"></div>
+    <button type="button" class="ajout" id="ajout-pat" onclick="ajouterPatrimoine()" data-t="pat_ajout"></button>
+  </section>
+
+  <!-- ETAPE 8 : DERNIERS MOTS ET RELECTURE -->
+  <section class="etape" data-etape="8">
+    <h2 data-t="fin_titre"></h2>
+    <label for="desaccord" data-t="desaccord"></label>
+    <textarea id="desaccord"></textarea>
+    <label for="remarque" data-t="remarque"></label>
+    <textarea id="remarque"></textarea>
+    <h2 style="margin-top:28px" data-t="relire"></h2>
+    <dl class="relu" id="relu"></dl>
+  </section>
+
+  <!-- ETAPE 9 : MERCI -->
+  <section class="etape" data-etape="9">
+    <h2 data-t="merci_titre"></h2>
+    <div id="statut-envoi" class="statut"></div>
+    <p data-t="recu_texte"></p>
+    <div class="recu" id="recu"></div>
+    <button type="button" class="gros primaire" style="width:100%" onclick="nouveau()" data-t="nouveau"></button>
+  </section>
+
+  <!-- RAPPORT EN DIRECT (lien ?mode=rapport&cle=...) -->
+  <section id="rapport" class="cache"></section>
+  <script type="application/json" id="donnees">null</script>
+
+  <!-- MODE COMMISSION (lien ?mode=commission) -->
+  <section class="etape-c cache" id="c-saisie">
+    <h2 data-t="c_titre"></h2>
+    <p class="aide" data-t="c_aide"></p>
+    <label for="c_commission" data-t="c_commission"></label>
+    <select id="c_commission"></select>
+    <label for="c_date" data-t="c_date"></label>
+    <input type="text" id="c_date" placeholder="10/12/2026">
+    <label for="c_lieu" data-t="c_lieu"></label>
+    <input type="text" id="c_lieu">
+    <label for="c_nb" data-t="c_nb"></label>
+    <input type="tel" id="c_nb">
+    <label for="c_rapporteur" data-t="c_rapporteur"></label>
+    <input type="text" id="c_rapporteur">
+    <label for="c_tel"><span data-t="telephone"></span> <span class="opt" data-t="facultatif"></span></label>
+    <input type="tel" id="c_tel">
+    <h2 style="margin-top:24px" data-t="c_resolutions"></h2>
+    <p class="aide" data-t="c_res_aide"></p>
+    <div id="c-res"></div>
+    <button type="button" class="ajout" id="c-ajout" onclick="cAjouter()" data-t="c_ajout"></button>
+    <label for="c_divergences" data-t="c_divergences"></label>
+    <textarea id="c_divergences"></textarea>
+    <div class="erreur cache" id="c-err" data-t="c_err"></div>
+    <div class="actions"><button type="button" class="primaire" onclick="cEnvoyer()" data-t="envoyer"></button></div>
+  </section>
+  <section class="etape-c cache" id="c-merci">
+    <h2 data-t="merci_titre"></h2>
+    <div id="c-statut" class="statut"></div>
+    <p data-t="recu_texte"></p>
+    <div class="recu" id="c-recu"></div>
+    <button type="button" class="gros primaire" style="width:100%" onclick="cNouveau()" data-t="c_nouveau"></button>
+  </section>
+
+  <div class="actions" id="actions">
+    <button type="button" class="secondaire" id="btn-retour" onclick="aller(-1)" data-t="retour"></button>
+    <button type="button" class="primaire" id="btn-suivant" onclick="aller(1)" data-t="suivant"></button>
+  </div>
+</main>
+
+<script>
+/* ===== Mode (remplace par le serveur) ===== */
+var MODE = '%%MODE%%'; if (MODE.charAt(0) === '%') MODE = (location.search.indexOf('mode=commission') >= 0) ? 'commission' : (location.search.indexOf('mode=rapport') >= 0 ? 'rapport' : 'participant');
+var VERSION = 'v8';
+
+/* ===== Listes modifiables ===== */
+// Inter-region Nord : 3 anciennes provinces, 10 Regions, 48 Districts
+var PROVINCES = [
+  { code: 'Antsiranana', nom: { mg: "Faritanin'Antsiranana", fr: "Province d'Antsiranana" }, regions: {
+    'DIANA': ['Antsiranana I', 'Antsiranana II', 'Ambilobe', 'Ambanja', 'Nosy Be'],
+    'SAVA': ['Sambava', 'Antalaha', 'Vohémar', 'Andapa'] } },
+  { code: 'Mahajanga', nom: { mg: "Faritanin'i Mahajanga", fr: "Province de Mahajanga" }, regions: {
+    'Boeny': ['Mahajanga I', 'Mahajanga II', 'Marovoay', 'Ambato-Boeny', 'Mitsinjo', 'Soalala'],
+    'Sofia': ['Antsohihy', 'Analalava', 'Bealanana', 'Befandriana Avaratra', 'Mandritsara', 'Mampikony', 'Port-Bergé (Boriziny)'],
+    'Betsiboka': ['Maevatanana', 'Tsaratanana', 'Kandreho'],
+    'Melaky': ['Maintirano', 'Antsalova', 'Besalampy', 'Morafenobe', 'Ambatomainty'] } },
+  { code: 'Toamasina', nom: { mg: "Faritanin'i Toamasina", fr: "Province de Toamasina" }, regions: {
+    'Atsinanana': ['Toamasina I', 'Toamasina II', 'Vohibinany (Brickaville)', 'Vatomandry', 'Mahanoro', 'Marolambo', 'Antanambao Manampotsy'],
+    'Analanjirofo': ['Fenoarivo Atsinanana', 'Soanierana Ivongo', 'Vavatenina', 'Nosy Boraha (Sainte-Marie)'],
+    'Ambatosoa': ['Maroantsetra', 'Mananara Avaratra'],
+    'Alaotra-Mangoro': ['Ambatondrazaka', 'Amparafaravola', 'Andilamena', "Anosibe An'ala", 'Moramanga'] } }
+];
+var REGIONS = {}; PROVINCES.forEach(function (p) { for (var r in p.regions) REGIONS[r] = p.regions[r]; });
+function provinceDe(region) { for (var i = 0; i < PROVINCES.length; i++) if (PROVINCES[i].regions[region]) return PROVINCES[i].code; return ''; }
+
+var T = {
+  titre: { mg: "Fihaonamben'ny Vovonan-drazana sy Raiamandreny ara-drazana", fr: "Grand rassemblement des Sages" },
+  soustitre: { mg: "Faritra Avaratra (Antsiranana, Mahajanga, Toamasina), Antsiranana, 9 ka hatramin'ny 12 desambra 2026", fr: "Inter-région Nord (Antsiranana, Mahajanga, Toamasina), Diego-Suarez, du 9 au 12 décembre 2026" },
+  accueil_titre: { mg: "Tongasoa", fr: "Bienvenue" },
+  accueil_texte: { mg: "Ity taratasy ity dia manangona ny hevitrao, mba hanomanana ny Fihaonambe any Antsiranana. Ny hevitry ny tsirairay no angonina, ary hatambatra isaky ny Distrika avy eo.", fr: "Ce questionnaire recueille votre avis pour préparer le rassemblement de Diego-Suarez. Chaque avis est recueilli individuellement, puis regroupé par District." },
+  regle_1: { mg: "• Tsy voatery valiana avokoa ny fanontaniana rehetra : valio izay fantatrao.", fr: "• Vous n'êtes pas obligé de répondre à toutes les questions : répondez à celles que vous connaissez." },
+  regle_2: { mg: "• Kely nefa mazava : hevitra iray isaky ny fehezanteny.", fr: "• Peu mais précis : une idée par phrase." },
+  regle_3: { mg: "• Tsy misy hevitra ara-politika miandany, tsy misy fanendrikendrehana olona.", fr: "• Pas de propos partisan, pas de mise en cause de personnes." },
+  micro: { mg: "Azonao atao ny miteny fa tsy manoratra : tsindrio ny sary mikrô eo amin'ny klavie amin'ny findainao.", fr: "Vous pouvez dicter au lieu d'écrire : touchez le micro du clavier de votre téléphone." },
+  consentement: { mg: "Ekeko fa ampiasaina amin'ny fanangonan-kevitry ny Fihaonambe ny valiko.", fr: "J'accepte que mes réponses servent à la synthèse du rassemblement." },
+  err_consentement: { mg: "Mila manamarina ny fanekena vao afaka manohy.", fr: "Cochez l'accord pour continuer." },
+  id_titre: { mg: "Mombamomba anao", fr: "Qui êtes-vous ?" },
+  region: { mg: "Faritra", fr: "Région" },
+  district: { mg: "Distrika", fr: "District" },
+  district_autre: { mg: "Soraty ny anaran'ny Distrika", fr: "Écrivez le nom du District" },
+  commune: { mg: "Kaominina", fr: "Commune" },
+  fokontany: { mg: "Fokontany", fr: "Fokontany" },
+  facultatif: { mg: "(tsy voatery)", fr: "(facultatif)" },
+  role: { mg: "Ianao dia...", fr: "Vous êtes..." },
+  role_autre: { mg: "Lazao ny anjara asanao", fr: "Précisez votre rôle" },
+  sexe: { mg: "Lahy sa vavy", fr: "Sexe" },
+  age: { mg: "Taona", fr: "Âge" },
+  nom: { mg: "Anarana sy fanampiny", fr: "Nom et prénom" },
+  telephone: { mg: "Laharana finday", fr: "Téléphone" },
+  assiste: { mg: "Olona hafa ve no manoratra ho an'ny tompon'ny hevitra?", fr: "Quelqu'un d'autre saisit-il cet avis à la place de son auteur ?" },
+  saisi_par: { mg: "Anaran'ny olona manoratra", fr: "Nom de la personne qui saisit" },
+  err_identification: { mg: "Fenoy ny Faritra, ny Distrika ary ny hoe « Ianao dia... ».", fr: "Remplissez la Région, le District et « Vous êtes... »." },
+  questions: { mg: "Fanontaniana", fr: "Questions" },
+  props_titre: { mg: "Ny soso-kevitrao (3 farafahabeny)", fr: "Vos propositions (3 au plus)" },
+  props_aide: { mg: "Ny voalohany no tena lehibe indrindra. Ovay ny filaharana amin'ny bokotra ↑ ↓.", fr: "La première est la plus importante. Changez l'ordre avec les boutons ↑ ↓." },
+  prop: { mg: "Soso-kevitra", fr: "Proposition" },
+  prop_texte: { mg: "Inona no soso-kevitrao ho an'ny fanavaozana?", fr: "Votre proposition pour la refondation" },
+  prop_valeur: { mg: "Soatoavina na fanao nentim-paharazana mifandraika aminy", fr: "Valeur ou pratique ancestrale concernée" },
+  prop_qui: { mg: "Iza no tokony hitondra azy?", fr: "Qui devrait la porter ?" },
+  prop_ajout: { mg: "+ Hanampy soso-kevitra", fr: "+ Ajouter une proposition" },
+  supprimer: { mg: "Fafana", fr: "Retirer" },
+  pat_titre: { mg: "Lova hasehoina ao amin'ny « Tanànan'ny Soatoavina »", fr: "Patrimoine à présenter au Village des Valeurs" },
+  pat_aide: { mg: "Zavatra, asa kanto, arsiva, vokatra na fahalalana tianao hasehoina. Tsy voatery. Ny fahalalana masina dia tsy alaina sary na zahana raha tsy nahazo alalana mazava avy amin'ny tompony.", fr: "Objets, œuvres, archives, produits ou savoirs que vous souhaitez exposer. Facultatif. Les savoirs sacrés ne sont ni filmés ni publiés sans l'accord explicite de leur détenteur." },
+  pat_ajout: { mg: "+ Hanampy lova", fr: "+ Ajouter un élément" },
+  pat: { mg: "Lova", fr: "Élément" },
+  pat_nom: { mg: "Anarany", fr: "Élément" },
+  pat_desc: { mg: "Famaritana", fr: "Description" },
+  pat_proprio: { mg: "Tompony na mpitahiry", fr: "Porteur ou propriétaire" },
+  pat_transp: { mg: "Azo entina any Antsiranana ve?", fr: "Transportable à Diego ?" },
+  pat_diff: { mg: "Fampielezana ny sary sy ny feo", fr: "Diffusion des images et enregistrements" },
+  fin_titre: { mg: "Teny farany", fr: "Derniers mots" },
+  desaccord: { mg: "Misy hevitra tsy itovizanao amin'ny hafa ve? Lazao eto. (tsy voatery)", fr: "Avez-vous un désaccord ou une réserve à exprimer ? (facultatif)" },
+  remarque: { mg: "Hevitra hafa tianao ampitaina (tsy voatery)", fr: "Autre chose à transmettre (facultatif)" },
+  relire: { mg: "Jereo indray ny valinao", fr: "Relisez vos réponses" },
+  vide: { mg: "(tsy nisy valiny)", fr: "(pas de réponse)" },
+  merci_titre: { mg: "Misaotra betsaka!", fr: "Merci beaucoup !" },
+  recu_texte: { mg: "Ity no laharan'ny valinao. Tadidio na alaivo sary :", fr: "Voici le numéro de votre avis. Notez-le ou prenez une photo :" },
+  nouveau: { mg: "Hameno taratasy vaovao ho an'olon-kafa", fr: "Remplir un nouvel avis pour une autre personne" },
+  retour: { mg: "Miverina", fr: "Retour" },
+  suivant: { mg: "Manaraka", fr: "Suivant" },
+  envoyer: { mg: "Alefa", fr: "Envoyer" },
+  envoi_cours: { mg: "Eo am-pandefasana...", fr: "Envoi en cours..." },
+  envoi_ok: { mg: "Voaray soa aman-tsara ny valinao.", fr: "Votre avis a bien été reçu." },
+  envoi_attente: { mg: "Tsy misy tambajotra : voatahiry ao amin'ny findainao ny valinao, ary halefa ho azy rehefa misy tambajotra indray. Aza fafana ity pejy ity.", fr: "Pas de réseau : votre avis est gardé dans le téléphone et partira tout seul quand le réseau reviendra. Ne fermez pas cette page." },
+  attente_n: { mg: "valiny mbola miandry halefa. Hiezaka indray isaky ny minitra.", fr: "avis en attente d'envoi. Nouvel essai chaque minute." },
+  oui: { mg: "Eny", fr: "Oui" },
+  non: { mg: "Tsia", fr: "Non" },
+  autre: { mg: "Hafa", fr: "Autre" },
+  choisir: { mg: "Fidio...", fr: "Choisir..." },
+  parcours: { mg: "Efa nameno ity taratasy ity ve ianao?", fr: "Avez-vous déjà rempli ce formulaire ?" },
+  err_parcours: { mg: "Valio ny fanontaniana « Efa nameno...? » ary manamarina ny fanekena.", fr: "Répondez à « Avez-vous déjà rempli... ? » et cochez l'accord." },
+  recu_precedent: { mg: "Laharan'ny valinao teo aloha (raha tadidinao)", fr: "Numéro de votre premier avis (si vous l'avez)" },
+  err_role_autre: { mg: "Lazao ny anjara asanao raha nifidy « Hafa ».", fr: "Précisez votre rôle si vous avez choisi « Autre »." },
+  max3: { mg: "3 farafahabeny", fr: "3 au plus" },
+  sans_avis: { mg: "Tsy maneho hevitra", fr: "Sans avis" },
+  texte_libre: { mg: "Soso-kevitra manokana (tsy voatery)", fr: "Proposition libre (facultatif)" },
+  c_titre: { mg: "Fehin-kevitry ny kaomisiona", fr: "Résolutions de la commission" },
+  c_aide: { mg: "Ho an'ny mpitatitra kaomisiona ihany. Soraty ny fehin-kevitra raisina, iray isaky ny andalana.", fr: "Réservé aux rapporteurs de commission. Une résolution adoptée par case." },
+  c_commission: { mg: "Kaomisiona", fr: "Commission" },
+  c_date: { mg: "Daty", fr: "Date de la séance" },
+  c_lieu: { mg: "Toerana", fr: "Lieu" },
+  c_nb: { mg: "Isan'ny mpandray anjara", fr: "Nombre de participants" },
+  c_rapporteur: { mg: "Anaran'ny mpitatitra", fr: "Nom du rapporteur" },
+  c_resolutions: { mg: "Fehin-kevitra noraisina", fr: "Résolutions adoptées" },
+  c_res_aide: { mg: "Fehezanteny iray, hevitra iray. Lazao ny lohahevitra sy ny fomba nandraisana azy.", fr: "Une phrase, une idée. Indiquez la rubrique et le mode d'adoption." },
+  c_res: { mg: "Fehin-kevitra", fr: "Résolution" },
+  c_rubrique: { mg: "Lohahevitra", fr: "Rubrique" },
+  c_adoption: { mg: "Fomba nandraisana", fr: "Adoption" },
+  c_ajout: { mg: "+ Hanampy fehin-kevitra", fr: "+ Ajouter une résolution" },
+  c_divergences: { mg: "Hevitra tsy nitovy (tsy voatery)", fr: "Désaccords exprimés (facultatif)" },
+  c_err: { mg: "Fenoy ny kaomisiona, ny daty, ny mpitatitra ary fehin-kevitra iray farafahakeliny.", fr: "Remplissez la commission, la date, le rapporteur et au moins une résolution." },
+  c_nouveau: { mg: "Hampiditra fehin-kevitra hafa", fr: "Saisir d'autres résolutions" },
+  hafa_ph: { mg: "Soraty eto ny valinao « Hafa »", fr: "Écrivez ici votre réponse « Autre »" },
+  fanazavana: { mg: "Fanazavana na ohatra (tsy voatery)", fr: "Explication ou exemple (facultatif)" },
+  reprise_titre: { mg: "Hita ny valinao teo aloha", fr: "Vos réponses précédentes ont été retrouvées" },
+  reprise_etape: { mg: "Nijanona tamin'ny dingana", fr: "Arrêt à l'étape" },
+  reprise_continuer: { mg: "Hanohy", fr: "Continuer" },
+  reprise_recommencer: { mg: "Hanomboka indray", fr: "Recommencer à zéro" },
+  code_affiche: { mg: "Kaody hamerenana (tadidio raha hanohy amin'ny finday hafa) :", fr: "Code de reprise (notez-le pour continuer sur un autre téléphone) :" },
+  code_titre: { mg: "Efa nanomboka tamin'ny finday hafa ianao?", fr: "Vous avez commencé sur un autre téléphone ?" },
+  code_aide: { mg: "Ampidiro ny kaody hamerenana misy litera sy isa 8.", fr: "Saisissez votre code de reprise de 8 caractères." },
+  code_ph: { mg: "Ohatra : K7X2QF9A", fr: "Exemple : K7X2QF9A" },
+  code_bouton: { mg: "Hamerina ny valiko", fr: "Retrouver mes réponses" },
+  code_cours: { mg: "Eo am-pitadiavana...", fr: "Recherche en cours..." },
+  code_introuvable: { mg: "Tsy hita io kaody io. Jereo tsara ny litera sy ny isa.", fr: "Code introuvable. Vérifiez les lettres et les chiffres." },
+  code_reseau: { mg: "Tsy misy tambajotra. Andramo indray rehefa misy.", fr: "Pas de réseau. Réessayez quand il reviendra." }
+};
+
+var OPTIONS = {
+  role: [
+    ['sage', { mg: "Raiamandreny ara-drazana", fr: "Sage" }],
+    ['mpanjaka', { mg: "Mpanjaka na fianakaviana mpanjaka", fr: "Famille royale (Mpanjaka)" }],
+    ['sojabe', { mg: "Sojabe, lehiben'ny foko, mpitana hazomanga", fr: "Sojabe, chef de lignage" }],
+    ['religieux', { mg: "Mpitondra fivavahana", fr: "Responsable religieux" }],
+    ['osc', { mg: "Mpikambana fikambanana (OSC)", fr: "Membre d'association (OSC)" }],
+    ['jeune', { mg: "Tanora (18 ka hatramin'ny 35 taona)", fr: "Jeune (18 à 35 ans)" }],
+    ['femme_leader', { mg: "Vehivavy mpitarika", fr: "Femme leader" }],
+    ['chef_fokontany', { mg: "Sefo Fokontany", fr: "Chef de Fokontany" }],
+    ['elu', { mg: "Olom-boafidy", fr: "Élu" }],
+    ['autre', T.autre]
+  ],
+  sexe: [['F', { mg: "Vavy", fr: "Femme" }], ['H', { mg: "Lahy", fr: "Homme" }]],
+  age: [['18-35', { mg: "18 ka hatramin'ny 35", fr: "18 à 35" }], ['36-59', { mg: "36 ka hatramin'ny 59", fr: "36 à 59" }], ['60+', { mg: "60 no mihoatra", fr: "60 et plus" }]],
+  oui_non: [['oui', T.oui], ['non', T.non]],
+  parcours: [['premier', { mg: "Tsia, voalohany", fr: "Non, c'est la première fois" }], ['complement', { mg: "Eny, hameno ny ampahany vaovao fotsiny aho", fr: "Oui, je complète seulement la nouvelle partie" }]],
+  diffusion: [
+    ['public', { mg: "Ho an'ny besinimaro", fr: "Public" }],
+    ['archives', { mg: "Arsivan'ny Vovonana ihany", fr: "Archives de la Plateforme" }],
+    ['confidentiel', { mg: "Tsiambaratelo", fr: "Confidentiel" }]
+  ]
+};
+
+var AXES = [
+  { code: 'A1',
+    titre: { mg: "Lohahevitra 1 : Tantara sy Jeografia", fr: "Axe 1 : Histoire et géographie" },
+    q: [
+      { mg: "Avy aiza ary nanao ahoana ny fifindran'ireo vondrom-piarahamonina ao amin'ny Distrika? Inona avy ireo toerana niandohana na toerana masina?", fr: "Quelles sont les origines et migrations des communautés du District ? Quels lieux fondateurs ou sacrés ?" },
+      { mg: "Inona avy ireo manam-pahefana ara-drazana misy ankehitriny, ary ahoana no anendrena azy ireo?", fr: "Quelles autorités coutumières existent aujourd'hui, et comment sont-elles désignées ?" },
+      { mg: "Ahoana no namahana ny disadisa teo amin'ny vondrom-piarahamonina (dina, kabary, fihavanana)?", fr: "Comment les conflits entre communautés étaient-ils réglés (dina, kabary, fihavanana) ?" },
+      { mg: "Inona no toeran'ny Raiamandreny ara-drazana ankehitriny manoloana ny fitondram-panjakana?", fr: "Quelle place les Sages tiennent-ils aujourd'hui face à l'administration ?" }
+    ] },
+  { code: 'A2',
+    titre: { mg: "Lohahevitra 2 : Fampandrosoana ara-tsosialy sy ara-toekarena, tontolo iainana", fr: "Axe 2 : Développement socio-économique et environnement" },
+    q: [
+      { mg: "Inona avy ireo fomba fifanampiana mbola mandeha? Inona no manjavona, ary nahoana?", fr: "Quelles pratiques d'entraide fonctionnent encore ? Lesquelles disparaissent, et pourquoi ?" },
+      { mg: "Ahoana no andrindran'ny rafitra ara-drazana ny tany, ny harena voajanahary ary ny fifanakalozana?", fr: "Comment les structures coutumières régulent-elles les terres, les ressources et les échanges ?" },
+      { mg: "Inona avy ireo fady sy fitsipika eo an-toerana miaro ny tontolo iainana? Mbola hajaina ve?", fr: "Quels interdits (fady) et règles locales protègent l'environnement ? Sont-ils respectés ?" },
+      { mg: "Ahoana marina no hampitana ireo fahalalana ireo amin'ny tanora?", fr: "Comment transmettre ces savoirs aux jeunes, concrètement ?" }
+    ] },
+  { code: 'A3',
+    titre: { mg: "Lohahevitra 3 : Raharaham-pirenena sy fitantanana", fr: "Axe 3 : Affaires nationales et gouvernance" },
+    q: [
+      { mg: "Inona avy ireo fomba nentim-paharazana fanelanelanana efa namaha krizy teo an-toerana? Tamin'ny toe-javatra inona no tsy nahomby izy ireo?", fr: "Quels mécanismes traditionnels de médiation ont déjà résolu des crises locales ? Dans quelles conditions ont-ils échoué ?" },
+      { mg: "Inona marina no anjara asan'ny Raiamandreny (mpanome torohevitra, mpanelanelana, mpiantoka), ary amin'ny ambaratonga inona (Fokontany, Kaominina, Distrika, Faritra)?", fr: "Quel rôle précis pour les Raiamandreny (consultatif, médiation, garant) et à quel niveau (Fokontany, Commune, District, Région) ?" },
+      { mg: "Ahoana no hampifandraisana ny Sefo Fokontany sy ny Raiamandreny?", fr: "Comment relier le Chef de Fokontany et les Sages ?" },
+      { mg: "Inona no fitsipi-pitondran-tena ara-drazana aroso mandritra ny fotoam-pifidianana?", fr: "Quel code de conduite coutumier proposer en période électorale ?" },
+      { mg: "Ahoana no hiantohana ny toeran'ny vehivavy, ny tanora ary ny vondrom-piarahamonina vitsy an'isa na mpifindra monina?", fr: "Comment garantir la place des femmes, des jeunes et des communautés minoritaires ou migrantes ?" }
+    ] }
+];
+
+
+/* ===== Questions a choix (v4) : 3 cases au plus, « Hafa » et « Tsy maneho hevitra » ajoutes partout ===== */
+var SA = ['sans_avis', T.sans_avis];
+var HAFA = ['hafa', T.autre];
+
+// Questions a choix des axes 2 et 3 (l'axe 1, histoire, reste en texte libre)
+var CHOIX_AXES = {
+  A2_Q1: [
+    { id: 'A2_Q1_vivant', q: { mg: "Inona avy ireo fifanampiana mbola mandeha ao aminareo?", fr: "Quelles formes d'entraide fonctionnent encore chez vous ?" }, opts: [
+      ['valin_tanana', { mg: "Valin-tanana", fr: "Valin-tanana (échange de travail)" }], ['tambiro', { mg: "Tambiro", fr: "Tambiro" }],
+      ['asa_fokonolona', { mg: "Asa iombonana amin'ny fokonolona", fr: "Travaux collectifs du fokonolona" }], ['deuil', { mg: "Fifanampiana amin'ny fahoriana sy ny fandevenana", fr: "Solidarité lors des deuils" }],
+      ['associations', { mg: "Fikambanana sy vondrona", fr: "Associations et groupements" }], ['aucune', { mg: "Tsy misy intsony", fr: "Plus aucune" }]] },
+    { id: 'A2_Q1_cause', q: { mg: "Raha manjavona izy ireo, inona no antony?", fr: "Si elles disparaissent, pourquoi ?" }, opts: [
+      ['argent', { mg: "Ny vola no manjaka", fr: "L'argent prime" }], ['migrations', { mg: "Fifindra-monina sy fiovan'ny tanàna", fr: "Migrations et changements des villages" }],
+      ['jeunes', { mg: "Tsy liana intsony ny tanora", fr: "Désintérêt des jeunes" }], ['autorite', { mg: "Tsy misy mpitarika ara-drazana intsony", fr: "Absence d'autorité coutumière" }],
+      ['individualisme', { mg: "Fitiavan-tena", fr: "Individualisme" }], ['politique', { mg: "Fitsabahan'ny politika", fr: "Ingérence politique" }]] }
+  ],
+  A2_Q2: [
+    { id: 'A2_Q2_regulation', q: { mg: "Iza na inona no mandrindra ny tany sy ny harena voajanahary ankehitriny?", fr: "Qui ou quoi régule aujourd'hui les terres et les ressources ?" }, opts: [
+      ['sages', { mg: "Ny Raiamandreny na ny Mpanjaka", fr: "Les Sages ou la royauté" }], ['dina', { mg: "Ny dinam-pokonolona", fr: "Le dina du fokonolona" }],
+      ['fady', { mg: "Ny fady", fr: "Les interdits (fady)" }], ['fokontany', { mg: "Ny Fokontany", fr: "Le Fokontany" }],
+      ['etat', { mg: "Ny fanjakana sy ny kaominina ihany", fr: "Seulement l'État et la commune" }], ['aucune', { mg: "Tsy misy rafitra intsony", fr: "Plus aucune règle" }]] }
+  ],
+  A2_Q3: [
+    { id: 'A2_Q3_respect', single: true, hafa: false, q: { mg: "Mbola hajaina ve ny fady sy ny fitsipika miaro ny tontolo iainana?", fr: "Les fady et règles qui protègent l'environnement sont-ils encore respectés ?" }, opts: [
+      ['oui', { mg: "Eny, hajaina tsara", fr: "Oui, bien respectés" }], ['partiel', { mg: "Ampahany ihany", fr: "En partie" }], ['non', { mg: "Tsy hajaina intsony", fr: "Plus respectés" }]] },
+    { id: 'A2_Q3_types', q: { mg: "Inona avy ireo fady sy toerana tokony arovana voalohany?", fr: "Quels interdits ou lieux faut-il protéger en premier ?" }, opts: [
+      ['tany_masina', { mg: "Tany fady sy tany masina", fr: "Terres interdites et sacrées" }], ['forets', { mg: "Ala masina", fr: "Forêts sacrées" }],
+      ['eaux', { mg: "Loharano, renirano ary farihy masina", fr: "Sources, rivières et lacs sacrés" }], ['mer', { mg: "Ranomasina sy morontsiraka", fr: "Mer et littoral" }],
+      ['animaux', { mg: "Biby fady", fr: "Animaux interdits" }], ['tombeaux', { mg: "Fasana sy toeram-pijoroana", fr: "Tombeaux et lieux de culte" }]] }
+  ],
+  A2_Q4: [
+    { id: 'A2_Q4_canaux', q: { mg: "Amin'ny alalan'ny inona no hampitana ireo fahalalana ireo amin'ny tanora?", fr: "Par quels moyens transmettre ces savoirs aux jeunes ?" }, opts: [
+      ['ecole', { mg: "Sekoly (fandaharam-pianarana)", fr: "École (programmes)" }], ['famille', { mg: "Fianakaviana", fr: "Famille" }],
+      ['ceremonies', { mg: "Fombafomba sy lanonana", fr: "Cérémonies et rites" }], ['kabary', { mg: "Fivoriana sy kabary eo an-tanàna", fr: "Réunions et kabary au village" }],
+      ['medias', { mg: "Radio sy fahitalavitra", fr: "Radio et télévision" }], ['livres', { mg: "Boky sy tantara voasoratra", fr: "Livres et récits écrits" }],
+      ['numerique', { mg: "Finday sy tambajotra sosialy", fr: "Téléphone et réseaux sociaux" }]] }
+  ],
+  A3_Q1: [
+    { id: 'A3_Q1_mecanismes', q: { mg: "Inona avy ireo fomba fanelanelanana nentim-paharazana efa nahomby?", fr: "Quels mécanismes traditionnels de médiation ont déjà fonctionné ?" }, opts: [
+      ['dina', { mg: "Dinam-pokonolona", fr: "Dina du fokonolona" }], ['fihavanana', { mg: "Fihavanana sy fampihavanana", fr: "Fihavanana et réconciliation" }],
+      ['kabary', { mg: "Kabary sy fivoriambem-pokonolona", fr: "Kabary et assemblée du fokonolona" }], ['arbitrage', { mg: "Fitsarana ataon'ny Raiamandreny", fr: "Arbitrage des Sages" }],
+      ['joro', { mg: "Joro sy fianianana", fr: "Rites (joro) et serments" }], ['fokontany', { mg: "Ny Fokontany", fr: "Le Fokontany" }]] }
+  ],
+  A3_Q2: [
+    { id: 'A3_Q2_role', q: { mg: "Inona no anjara asan'ny Raiamandreny?", fr: "Quel rôle pour les Sages ?" }, opts: [
+      ['conseil', { mg: "Mpanome torohevitra", fr: "Conseiller" }], ['mediation', { mg: "Mpanelanelana", fr: "Médiateur" }], ['garant', { mg: "Mpiantoka", fr: "Garant" }],
+      ['dina', { mg: "Mpampihatra ny dina", fr: "Faire appliquer le dina" }], ['controle', { mg: "Mpanara-maso ny mpitondra", fr: "Contrôler les dirigeants" }], ['education', { mg: "Mpanabe ny tanora", fr: "Éduquer les jeunes" }]] },
+    { id: 'A3_Q2_niveau', q: { mg: "Amin'ny ambaratonga inona?", fr: "À quel niveau ?" }, opts: [
+      ['fokontany', { mg: "Fokontany", fr: "Fokontany" }], ['commune', { mg: "Kaominina", fr: "Commune" }], ['district', { mg: "Distrika", fr: "District" }],
+      ['region', { mg: "Faritra", fr: "Région" }], ['nation', { mg: "Firenena", fr: "National" }]] }
+  ],
+  A3_Q3: [
+    { id: 'A3_Q3_lien', q: { mg: "Ahoana no hampifandraisana ny Sefo Fokontany sy ny Raiamandreny?", fr: "Comment relier le Chef de Fokontany et les Sages ?" }, opts: [
+      ['reunions', { mg: "Fivoriana iraisana tsy tapaka", fr: "Réunions communes régulières" }], ['appel', { mg: "Antsoin'ny Fokontany rehefa misy olana", fr: "Le Fokontany les appelle en cas de problème" }],
+      ['comite', { mg: "Raiamandreny ao amin'ny komitin'ny Fokontany", fr: "Sages membres du comité du Fokontany" }], ['decisions', { mg: "Angatahana hevitra amin'ny fanapahan-kevitra lehibe", fr: "Consultés sur les grandes décisions" }],
+      ['choix_chef', { mg: "Raiamandreny tafiditra amin'ny fifidianana Sefo Fokontany", fr: "Sages associés au choix du Chef de Fokontany" }]] }
+  ],
+  A3_Q4: [
+    { id: 'A3_Q4_code', q: { mg: "Inona no fitsipika ara-drazana mandritra ny fotoam-pifidianana?", fr: "Quelles règles coutumières en période électorale ?" }, opts: [
+      ['argent', { mg: "Tsy mizara vola na fanomezana", fr: "Pas de distribution d'argent ou de cadeaux" }], ['respect', { mg: "Mifanaja, tsy miteny ratsy", fr: "Respect mutuel, pas d'insultes" }],
+      ['neutralite', { mg: "Tsy miandany ny Raiamandreny", fr: "Neutralité des Sages" }], ['instrument', { mg: "Tsy atao fitaovana ara-politika ny Raiamandreny", fr: "Les Sages ne servent pas d'instrument politique" }],
+      ['paix', { mg: "Fihavanana sy filaminana aorian'ny fifidianana", fr: "Paix et réconciliation après le vote" }], ['lieux', { mg: "Tsy ampiasaina ny toerana masina amin'ny fampielezan-kevitra", fr: "Pas de campagne dans les lieux sacrés" }]] }
+  ],
+  A3_Q5: [
+    { id: 'A3_Q5_garanties', q: { mg: "Ahoana no hiantohana ny toeran'ny vehivavy, ny tanora ary ny vitsy an'isa?", fr: "Comment garantir la place des femmes, des jeunes et des minorités ?" }, opts: [
+      ['loi', { mg: "Soratana ao amin'ny lalàna na ny Lalàm-panorenana", fr: "L'inscrire dans la loi ou la Constitution" }], ['quotas', { mg: "Toerana voatokana amin'ny fivoriana sy fanapahan-kevitra", fr: "Places réservées dans les réunions et décisions" }],
+      ['emploi', { mg: "Asa sy fidiram-bola", fr: "Emploi et revenus" }], ['formation', { mg: "Fanofanana", fr: "Formation" }],
+      ['representants', { mg: "Solontena isaky ny vondrona", fr: "Un représentant par groupe" }], ['sensibilisation', { mg: "Fanentanana ny fiarahamonina", fr: "Sensibilisation de la communauté" }]] }
+  ]
+};
+
+var VOLETS = [
+  { etape: 5, id: 'volet-A',
+    titre: { mg: "Fampandrosoana sy sosialy", fr: "Développement et social" },
+    aide: { mg: "Isaky ny lohahevitra : fidio ny 3 tena zava-dehibe indrindra ho an'ny faritrao. Raha tsy misy mifanaraka aminao, fidio « Hafa » ary soraty ny hevitrao.", fr: "Pour chaque thème : cochez les 3 points les plus importants pour votre territoire. Si rien ne convient, cochez « Autre » et écrivez votre réponse." },
+    rubriques: [
+      { code: 'F1', titre: { mg: "Toekarena sy fihariana", fr: "Économie et filières" }, choix: [
+        { id: 'F1_choix', q: { mg: "Inona avy ireo sehatra tokony homena laharam-pahamehana?", fr: "Quels secteurs faut-il prioriser ?" }, opts: [
+          ['agriculture', { mg: "Fambolena", fr: "Agriculture" }], ['elevage', { mg: "Fiompiana", fr: "Élevage" }], ['peche', { mg: "Jono", fr: "Pêche" }],
+          ['tourisme', { mg: "Fizahantany", fr: "Tourisme" }], ['mines', { mg: "Fitrandrahana harena an-kibon'ny tany", fr: "Mines" }],
+          ['artisanat', { mg: "Asa tanana sy indostria kely", fr: "Artisanat, petite industrie" }], ['transformation', { mg: "Fanodinana ny vokatra eo an-toerana", fr: "Transformation locale des produits" }], ['commerce', { mg: "Varotra sy tsena", fr: "Commerce et marchés" }]] },
+        { id: 'F1_mines', single: true, q: { mg: "Raha misy harena an-kibon'ny tany trandrahana, iza no tokony handray ny ampahany betsaka indrindra amin'ny vola miditra?", fr: "Si des ressources minières sont exploitées, qui doit recevoir la plus grande part des recettes ?" }, opts: [
+          ['commune', { mg: "Ny Kaominina", fr: "La Commune" }], ['region', { mg: "Ny Faritra", fr: "La Région" }], ['etat', { mg: "Ny Fanjakana foibe", fr: "L'État central" }], ['communaute', { mg: "Ny fokonolona mivantana", fr: "La communauté directement" }]] } ] },
+      { code: 'F2', titre: { mg: "Fotodrafitrasa", fr: "Infrastructures" }, choix: [
+        { id: 'F2_choix', q: { mg: "Inona avy ireo fotodrafitrasa tena ilaina?", fr: "Quelles infrastructures sont les plus nécessaires ?" }, opts: [
+          ['routes', { mg: "Lalana", fr: "Routes" }], ['eau', { mg: "Rano fisotro madio", fr: "Eau potable" }], ['electricite', { mg: "Herinaratra", fr: "Électricité" }],
+          ['ports', { mg: "Seranan-tsambo sy fitaterana an-dranomasina", fr: "Ports et transport maritime" }], ['aeroport', { mg: "Seranam-piaramanidina", fr: "Aéroports" }],
+          ['telecom', { mg: "Finday sy aterineto", fr: "Téléphone et internet" }], ['marches', { mg: "Tsena sy toeram-pitahirizana vokatra", fr: "Marchés et stockage" }]] } ] },
+      { code: 'F3', titre: { mg: "Fanabeazana sy fahasalamana", fr: "Éducation et santé" }, choix: [
+        { id: 'F3_choix', q: { mg: "Inona no tokony hatao voalohany?", fr: "Que faut-il faire en premier ?" }, opts: [
+          ['ecole_fkt', { mg: "Sekoly akaiky isaky ny Fokontany", fr: "Une école proche dans chaque Fokontany" }], ['enseignants', { mg: "Mpampianatra ampy sy voaofana", fr: "Enseignants en nombre et formés" }],
+          ['formation_pro', { mg: "Fanofanana arak'asa sy oniversite eo an-toerana", fr: "Formation professionnelle et université sur place" }], ['csb', { mg: "Tobim-pahasalamana akaiky", fr: "Centre de santé proche" }],
+          ['hopital', { mg: "Hopitaly misy fitaovana maoderina", fr: "Hôpital bien équipé" }], ['cout_soins', { mg: "Fitsaboana mora vidy", fr: "Soins moins chers" }], ['ages', { mg: "Fiahiana ny zokiolona sy ny misotro ronono", fr: "Protection des aînés et retraites" }]] } ] },
+      { code: 'F4', titre: { mg: "Vehivavy sy tanora", fr: "Femmes et jeunes" }, choix: [
+        { id: 'F4_choix', q: { mg: "Inona no tokony homena azy ireo?", fr: "Que faut-il leur garantir ?" }, opts: [
+          ['emploi', { mg: "Asa ho an'ny tanora", fr: "Emploi des jeunes" }], ['apprentissage', { mg: "Fanofanana arak'asa", fr: "Apprentissage d'un métier" }],
+          ['decision', { mg: "Toerana amin'ny fanapahan-kevitra", fr: "Place dans les décisions" }], ['credit', { mg: "Fampindramam-bola kely", fr: "Microcrédit" }],
+          ['culture_sport', { mg: "Kolontsaina sy fanatanjahantena", fr: "Culture et sport" }], ['transmission', { mg: "Fifandraisana amin'ny Raiamandreny", fr: "Lien avec les Sages" }]] } ] },
+      { code: 'F5', titre: { mg: "Soatoavina, kolontsaina ary tontolo iainana", fr: "Valeurs, culture et environnement" }, choix: [
+        { id: 'F5_choix', q: { mg: "Inona no tokony arovana na averina?", fr: "Que faut-il protéger ou rétablir ?" }, opts: [
+          ['lieux_sacres', { mg: "Tany fady sy toerana masina", fr: "Terres interdites et lieux sacrés" }], ['transmission', { mg: "Fampitana amin'ny tanora (sekoly, radio)", fr: "Transmission aux jeunes (école, radio)" }],
+          ['dina', { mg: "Fanavaozana sy fanajana ny dina", fr: "Actualiser et faire respecter les dina" }], ['entraide', { mg: "Fifanampiana (valin-tanana, tambiro...)", fr: "Entraide (valin-tanana, tambiro...)" }],
+          ['forets', { mg: "Ady amin'ny doro tanety sy fanapahana ala", fr: "Lutte contre feux et déboisement" }], ['mer', { mg: "Fiarovana ny ranomasina sy ny morontsiraka", fr: "Protection de la mer et du littoral" }],
+          ['artistes', { mg: "Fanohanana ny mpanakanto sy ny vakoka", fr: "Soutien aux artistes et au patrimoine" }]] } ] }
+    ] },
+  { etape: 6, id: 'volet-B',
+    titre: { mg: "Fitantanana sy fiainam-pirenena", fr: "Gouvernance et vie nationale" },
+    aide: { mg: "Tsy misy valiny marina na diso. Raha tsy te-haneho hevitra ianao, fidio « Tsy maneho hevitra ».", fr: "Il n'y a pas de bonne ou de mauvaise réponse. Si vous ne souhaitez pas vous prononcer, choisissez « Sans avis »." },
+    rubriques: [
+      { code: 'F6', titre: { mg: "Fitantanana ny fanjakana", fr: "Organisation de l'État" }, choix: [
+        { id: 'F6_pouvoir', single: true, q: { mg: "Iza no tokony hanana fahefana bebe kokoa amin'ny fanapahan-kevitra mikasika ny faritrao?", fr: "Qui doit avoir plus de pouvoir de décision sur votre territoire ?" }, opts: [
+          ['etat', { mg: "Ny Fanjakana foibe, toy izao", fr: "L'État central, comme aujourd'hui" }], ['region', { mg: "Ny Faritra, mizaka tena kokoa", fr: "La Région, plus autonome" }], ['commune', { mg: "Ny Kaominina", fr: "La Commune" }], ['fokontany', { mg: "Ny Fokontany sy ny fokonolona", fr: "Le Fokontany et la communauté" }]] },
+        { id: 'F6_raiamandreny', single: true, q: { mg: "Ahoana no tokony ho toeran'ny Raiamandreny ara-drazana ao amin'ny rafitry ny fanjakana?", fr: "Quelle place pour les Sages dans les institutions ?" }, opts: [
+          ['constitution', { mg: "Andrim-panjakana voasoratra ao amin'ny Lalàm-panorenana", fr: "Une institution inscrite dans la Constitution" }], ['consultatif', { mg: "Mpanome torohevitra eo an-toerana", fr: "Un rôle consultatif local" }], ['mediation', { mg: "Mpanelanelana amin'ny disadisa", fr: "Un rôle de médiation" }], ['statu_quo', { mg: "Aza ovaina ny ankehitriny", fr: "Ne rien changer" }]] } ] },
+      { code: 'F7', titre: { mg: "Fifidianana", fr: "Élections" }, choix: [
+        { id: 'F7_choix', q: { mg: "Inona no tokony hovaina amin'ny fifidianana?", fr: "Que faut-il changer dans les élections ?" }, opts: [
+          ['listes', { mg: "Lisi-pifidianana madio sy voahamarina", fr: "Listes électorales fiables" }], ['organe', { mg: "Rafitra mahaleo tena tanteraka mitantana ny fifidianana", fr: "Un organe électoral vraiment indépendant" }],
+          ['argent', { mg: "Fetra ny vola lany amin'ny fampielezan-kevitra", fr: "Plafond des dépenses de campagne" }], ['fokontany', { mg: "Fifidianana Sefo Fokontany tsy misy loko politika", fr: "Chef de Fokontany élu sans couleur politique" }],
+          ['education', { mg: "Fanentanana ny mpifidy", fr: "Éducation des électeurs" }], ['code', { mg: "Fitsipi-pitondran-tena ara-drazana mandritra ny fifidianana", fr: "Code de conduite coutumier en période électorale" }]] } ] },
+      { code: 'F8', titre: { mg: "Fanaraha-maso ny mpitondra sy ny olom-boafidy", fr: "Contrôle des dirigeants et des élus" }, choix: [
+        { id: 'F8_choix', q: { mg: "Inona no fepetra ilaina?", fr: "Quelles garanties faut-il ?" }, opts: [
+          ['promesses', { mg: "Fanaraha-maso ny fanatanterahana ny fampanantenana", fr: "Vérifier que les promesses sont tenues" }], ['transparence', { mg: "Fampahafantarana ampahibemaso ny teti-bola", fr: "Budgets rendus publics" }],
+          ['mandats', { mg: "Fetra ny isan'ny fe-potoam-piasana", fr: "Limiter le nombre de mandats" }], ['competences', { mg: "Fahaiza-manao takiana amin'ny kandida", fr: "Compétences exigées des candidats" }],
+          ['corruption', { mg: "Fanasaziana ny kolikoly", fr: "Sanctionner la corruption" }], ['sages', { mg: "Raiamandreny ho mpanara-maso", fr: "Les Sages comme garants" }]] } ] }
+    ] }
+];
+
+/* ---- Registre de toutes les questions a choix ---- */
+function tousChoix() {
+  var l = [];
+  Object.keys(CHOIX_AXES).forEach(function (k) { CHOIX_AXES[k].forEach(function (d) { l.push(d); }); });
+  VOLETS.forEach(function (v) { v.rubriques.forEach(function (r) { r.choix.forEach(function (d) { l.push(d); }); }); });
+  return l;
+}
+function optionsCompletes(d) {
+  var o = d.opts.slice();
+  if (d.hafa !== false) o.push(HAFA);
+  if (d.sa !== false) o.push(SA);
+  return o;
+}
+function libelle(liste, code) { for (var i = 0; i < liste.length; i++) if (liste[i][0] === code) return liste[i][1].fr; return code; }
+
+function blocChoix(d) {
+  var frag = document.createDocumentFragment();
+  var suffixe = d.single ? { mg: '', fr: '' } : { mg: ' (' + T.max3.mg + ')', fr: ' (' + T.max3.fr + ')' };
+  frag.appendChild(el('label', { 'data-opt': JSON.stringify({ mg: d.q.mg + suffixe.mg, fr: d.q.fr + suffixe.fr }) }));
+  var ch = el('div', { 'class': 'choix' });
+  optionsCompletes(d).forEach(function (o) {
+    var lab = el('label');
+    var attrs = { type: d.single ? 'radio' : 'checkbox', name: d.id, value: o[0], 'data-choix': '1' };
+    if (!d.single) attrs['data-max'] = d.max || 3;
+    lab.appendChild(el('input', attrs)); lab.appendChild(el('span', { 'data-opt': JSON.stringify(o[1]) })); ch.appendChild(lab);
+  });
+  frag.appendChild(ch);
+  if (d.hafa !== false) frag.appendChild(el('input', { type: 'text', id: d.id + '_hafa', 'class': 'cache', 'data-ph': 'hafa_ph', style: 'margin-top:8px' }));
+  return frag;
+}
+
+function construireVolets() {
+  VOLETS.forEach(function (v) {
+    var s = document.getElementById(v.id); s.innerHTML = '';
+    s.appendChild(el('h2', { 'data-opt': JSON.stringify(v.titre) }));
+    s.appendChild(el('p', { 'class': 'aide', 'data-opt': JSON.stringify(v.aide) }));
+    v.rubriques.forEach(function (r) {
+      var carte = el('div', { 'class': 'carte' });
+      carte.appendChild(el('h3', { 'data-opt': JSON.stringify(r.titre), style: 'margin:0 0 6px;font-size:19px' }));
+      r.choix.forEach(function (d) { carte.appendChild(blocChoix(d)); });
+      carte.appendChild(el('label', { 'data-t': 'texte_libre', 'for': r.code + '_texte' }));
+      carte.appendChild(el('textarea', { id: r.code + '_texte', style: 'min-height:70px' }));
+      s.appendChild(carte);
+    });
+  });
+  // 3 cases au plus, « Tsy maneho hevitra » exclusif, champ « Hafa » affiche quand coche
+  document.addEventListener('change', function (ev) {
+    var t = ev.target; if (!t.hasAttribute || !t.hasAttribute('data-choix')) return;
+    var groupe = document.querySelectorAll('input[name="' + t.name + '"]');
+    if (t.checked && t.type === 'checkbox') {
+      if (t.value === 'sans_avis') groupe.forEach(function (g) { if (g !== t) g.checked = false; });
+      else {
+        groupe.forEach(function (g) { if (g.value === 'sans_avis') g.checked = false; });
+        if (document.querySelectorAll('input[name="' + t.name + '"]:checked').length > +t.getAttribute('data-max')) t.checked = false;
+      }
+    }
+    majHafa(t.name);
+  }, true);
+}
+function majHafa(id) {
+  var h = document.getElementById(id + '_hafa'); if (!h) return;
+  var c = document.querySelector('input[name="' + id + '"][value="hafa"]');
+  h.classList.toggle('cache', !(c && c.checked));
+}
+
+function toutesRubriques() { var l = []; VOLETS.forEach(function (v) { v.rubriques.forEach(function (r) { l.push(r); }); }); return l; }
+
+function lireVolets() {
+  var e = { _v: 4 };
+  tousChoix().forEach(function (d) {
+    e[d.id] = [].map.call(document.querySelectorAll('input[name="' + d.id + '"]:checked'), function (c) { return c.value; });
+    var h = document.getElementById(d.id + '_hafa'); if (h) e[d.id + '_hafa'] = h.value;
+  });
+  toutesRubriques().forEach(function (r) { e[r.code + '_texte'] = document.getElementById(r.code + '_texte').value; });
+  return e;
+}
+
+function ecrireVolets(e) {
+  if (!e) return;
+  tousChoix().forEach(function (d) {
+    var v = e[d.id]; if (v === undefined) return;
+    if (!Array.isArray(v)) v = v ? [v] : []; // brouillons v2 : choix uniques en texte
+    v.forEach(function (x) { var c = document.querySelector('input[name="' + d.id + '"][value="' + x + '"]'); if (c) c.checked = true; });
+    var h = document.getElementById(d.id + '_hafa'); if (h && e[d.id + '_hafa'] !== undefined) h.value = e[d.id + '_hafa'];
+    majHafa(d.id);
+  });
+  toutesRubriques().forEach(function (r) { if (e[r.code + '_texte'] !== undefined) document.getElementById(r.code + '_texte').value = e[r.code + '_texte']; });
+}
+
+function voletsVersReponse(r, e) {
+  e = e || {};
+  tousChoix().forEach(function (d) {
+    var v = e[d.id] || []; if (!Array.isArray(v)) v = v ? [v] : [];
+    r[d.id] = v.map(function (x) { return libelle(optionsCompletes(d), x); }).join('; ');
+    if (d.hafa !== false) r[d.id + '_hafa'] = v.indexOf('hafa') >= 0 ? (e[d.id + '_hafa'] || '') : '';
+  });
+  toutesRubriques().forEach(function (rb) { r[rb.code + '_texte'] = e[rb.code + '_texte']; });
+}
+
+/* ===== Rapport en direct (lien ?mode=rapport&cle=...) ===== */
+var DONNEES = null;
+function lireDonnees() {
+  try { var t = document.getElementById('donnees').textContent.trim(); if (!t || t.charAt(0) === '%' || t === 'null') return null; return JSON.parse(t); } catch (e) { return null; }
+}
+var RAPPORT_PLAN = [
+  { titre: { mg: "Tantara sy Jeografia", fr: "Histoire et géographie" }, sous: [
+    { textes: ['A1_Q1', 'A1_Q2', 'A1_Q3', 'A1_Q4'], props: 'A1' } ] },
+  { titre: { mg: "Fampandrosoana sy Sosialy", fr: "Développement et social" }, sous: [
+    { titre: { mg: "Toekarena sy fihariana", fr: "Économie et filières" }, choix: ['F1_choix', 'F1_mines'], textes: ['F1_texte'] },
+    { titre: { mg: "Fotodrafitrasa", fr: "Infrastructures" }, choix: ['F2_choix'], textes: ['F2_texte'] },
+    { titre: { mg: "Sosialy : fanabeazana, fahasalamana, vehivavy sy tanora", fr: "Social : éducation, santé, femmes et jeunes" }, choix: ['F3_choix', 'F4_choix'], textes: ['F3_texte', 'F4_texte'] },
+    { titre: { mg: "Soatoavina, kolontsaina ary tontolo iainana", fr: "Valeurs, culture et environnement" }, choix: ['F5_choix', 'A2_Q1_vivant', 'A2_Q1_cause', 'A2_Q2_regulation', 'A2_Q3_respect', 'A2_Q3_types', 'A2_Q4_canaux'], textes: ['F5_texte', 'A2_Q1', 'A2_Q2', 'A2_Q3', 'A2_Q4'], props: 'A2' } ] },
+  { titre: { mg: "Politika", fr: "Politique" }, sous: [
+    { titre: { mg: "Rafitra sy fitantanana", fr: "Institutions et gouvernance" }, choix: ['F6_raiamandreny', 'F6_pouvoir', 'A3_Q2_role', 'A3_Q2_niveau', 'A3_Q3_lien', 'A3_Q1_mecanismes'], textes: ['F6_texte', 'A3_Q1', 'A3_Q2', 'A3_Q3'] },
+    { titre: { mg: "Fifidianana", fr: "Élections" }, choix: ['F7_choix', 'A3_Q4_code'], textes: ['F7_texte', 'A3_Q4'] },
+    { titre: { mg: "Fanaraha-maso ny mpitondra sy ny olom-boafidy", fr: "Contrôle des dirigeants et des élus" }, choix: ['F8_choix'], textes: ['F8_texte'] },
+    { titre: { mg: "Fitoviana sy fandraisana anjara", fr: "Égalité et participation" }, choix: ['A3_Q5_garanties'], textes: ['A3_Q5'], props: 'A3' } ] }
+];
+var RT = {
+  titre: { mg: "Fehin-kevitra Avaratra : tatitra mivantana", fr: "Fehin-kevitra Nord : rapport en direct" },
+  genere: { mg: "Novokarina ny", fr: "Généré le" },
+  avis: { mg: "hevitra voaangona", fr: "avis recueillis" },
+  district: { mg: "Faritany / Faritra / Distrika", fr: "Province / Région / District" },
+  province: { mg: "Faritany", fr: "Province" },
+  nb: { mg: "Isa", fr: "Nombre" },
+  attention: { mg: "Mbola vitsy ny hevitra : tsy azo atao hoe hevitry ny Avaratra manontolo ireto isa ireto.", fr: "Encore peu d'avis : ces chiffres ne représentent pas le Nord dans son ensemble." },
+  peu: { mg: "Valiny vitsy loatra hanatsoahana hevitra.", fr: "Trop peu de réponses pour conclure." },
+  aucun: { mg: "Mbola tsy misy valiny.", fr: "Pas encore de réponse." },
+  valiny: { mg: "valiny", fr: "réponses" },
+  tete: { mg: "Lohalaharana", fr: "En tête" },
+  choisi: { mg: "nofidian'ny", fr: "choisi par" },
+  sur: { mg: "amin'ny", fr: "sur" },
+  par_district: { mg: "Isaky ny Distrika", fr: "Par District" },
+  hafa_textes: { mg: "Valiny « Hafa »", fr: "Réponses « Autre »" },
+  textes: { mg: "Hevitra an-tsoratra", fr: "Réponses écrites" },
+  props: { mg: "Soso-kevitra natolotra", fr: "Propositions formulées" },
+  commissions: { mg: "Fehin-kevitry ny kaomisiona", fr: "Résolutions des commissions" },
+  divergences: { mg: "Hevitra tsy nitovy sy fanamarihana", fr: "Désaccords et remarques" },
+  imprimer: { mg: "Pirinty (PDF)", fr: "Imprimer (PDF)" },
+  methode: { mg: "Fanamarihana : ny isa dia mifototra amin'ny valin'ny taratasy fanangonan-kevitra ihany. Tsy fehin-kevitra ofisialy izy ity raha tsy voamarin'ny kaomisiona.", fr: "Note : les chiffres reposent uniquement sur les réponses au formulaire. Ce n'est pas une conclusion officielle tant que les commissions ne l'ont pas validée." }
+};
+var ROMAINS = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+
+function defsParId() { var m = {}; tousChoix().forEach(function (d) { m[d.id] = d; }); return m; }
+function titreTexte(id) {
+  var m = /^A(\d)_Q(\d)$/.exec(id);
+  if (m) { var q = AXES[+m[1] - 1].q[+m[2] - 1]; return { mg: m[2] + '. ' + q.mg, fr: m[2] + '. ' + q.fr }; }
+  var r = /^(F\d)_texte$/.exec(id);
+  if (r) { var rb = toutesRubriques().filter(function (x) { return x.code === r[1]; })[0]; return { mg: T.texte_libre.mg + ' : ' + rb.titre.mg, fr: T.texte_libre.fr + ' : ' + rb.titre.fr }; }
+  return { mg: id, fr: id };
+}
+function etiquette(r) { return '[' + (r.district || '?') + '] '; }
+function pct(a, b) { return b ? Math.round(a * 100 / b) : 0; }
+
+function blocStat(d, rows) {
+  var carte = el('div', { 'class': 'carte' });
+  carte.appendChild(el('h4', { style: 'margin:0 0 8px;font-size:17px' }, tr(d.q)));
+  var rep = rows.filter(function (r) { return r[d.id]; }); var n = rep.length;
+  if (!n) { carte.appendChild(el('p', { 'class': 'aide' }, tr(RT.aucun))); return carte; }
+  var opts = optionsCompletes(d); var cpt = {}; var parFr = {};
+  opts.forEach(function (o) { cpt[o[0]] = 0; parFr[o[1].fr] = o[0]; });
+  var autresLib = {};
+  rep.forEach(function (r) {
+    String(r[d.id]).split('; ').forEach(function (lib) {
+      var code = parFr[lib];
+      if (code) cpt[code]++; else { autresLib[lib] = (autresLib[lib] || 0) + 1; }
+    });
+  });
+  var lignes = opts.map(function (o) { return { code: o[0], lib: tr(o[1]), c: cpt[o[0]] }; });
+  Object.keys(autresLib).forEach(function (l) { lignes.push({ code: 'x', lib: l, c: autresLib[l] }); });
+  lignes.sort(function (a, b) { return b.c - a.c; });
+  var valides = lignes.filter(function (l) { return l.c > 0 && l.code !== 'sans_avis' && l.code !== 'hafa'; });
+  var tete = valides[0];
+  if (tete) {
+    var exaequo = valides.filter(function (l) { return l.c === tete.c; });
+    var ph = el('p', { style: 'margin:4px 0 10px' });
+    ph.appendChild(el('strong', {}, tr(RT.tete) + ' : ' + exaequo.map(function (l) { return '« ' + l.lib + ' »'; }).join(', ')));
+    ph.appendChild(document.createTextNode(', ' + tr(RT.choisi) + ' ' + tete.c + ' ' + tr(RT.sur) + ' ' + n + ' (' + pct(tete.c, n) + ' %).'));
+    carte.appendChild(ph);
+    var parD = {};
+    rep.forEach(function (r) { var dd = r.district || '?'; parD[dd] = parD[dd] || [0, 0]; parD[dd][1]++; if (String(r[d.id]).split('; ').indexOf(libelle(opts, tete.code)) >= 0) parD[dd][0]++; });
+    carte.appendChild(el('p', { 'class': 'aide', style: 'margin:0 0 10px' }, tr(RT.par_district) + ' : ' + Object.keys(parD).map(function (k) { return k + ' ' + parD[k][0] + '/' + parD[k][1]; }).join(', ')));
+  }
+  if (n < 5) carte.appendChild(el('p', { 'class': 'statut attente', style: 'margin:0 0 10px;padding:6px 10px' }, tr(RT.peu)));
+  lignes.forEach(function (l) {
+    if (!l.c && (l.code === 'hafa' || l.code === 'sans_avis')) return;
+    var row = el('div', { 'class': 'stat' + (l.c ? '' : ' zero') });
+    row.appendChild(el('span', { 'class': 'stat-lib' }, l.lib));
+    var b = el('span', { 'class': 'stat-barre' }); var f = el('span'); f.style.width = pct(l.c, n) + '%'; b.appendChild(f); row.appendChild(b);
+    row.appendChild(el('span', { 'class': 'stat-nb' }, l.c + ' (' + pct(l.c, n) + ' %)'));
+    carte.appendChild(row);
+  });
+  var hafas = rows.filter(function (r) { return r[d.id + '_hafa']; });
+  if (hafas.length) carte.appendChild(listeTextes(tr(RT.hafa_textes) + ' (' + hafas.length + ')', hafas.map(function (r) { return etiquette(r) + r[d.id + '_hafa']; })));
+  carte.appendChild(el('p', { 'class': 'aide', style: 'margin:8px 0 0' }, n + ' ' + tr(RT.valiny)));
+  return carte;
+}
+
+function listeTextes(titre, items) {
+  var det = el('details', { style: 'margin-top:8px' });
+  det.appendChild(el('summary', { style: 'cursor:pointer;font-weight:bold' }, titre));
+  var ul = el('ul', { style: 'margin:6px 0 0;padding-left:20px' });
+  items.forEach(function (t) { ul.appendChild(el('li', { style: 'margin:4px 0;white-space:pre-wrap' }, t)); });
+  det.appendChild(ul);
+  return det;
+}
+
+function construireRapport(D) {
+  var R = document.getElementById('rapport'); R.innerHTML = ''; R.classList.remove('cache');
+  var rows = filtrerLignes(D.reponses || []); var N = rows.length; var defs = defsParId();
+  var barre = el('div', { 'class': 'sans-impression', style: 'text-align:right' });
+  var bp = el('button', { type: 'button', 'class': 'secondaire', style: 'padding:8px 14px;border-radius:8px;border:none' }, tr(RT.imprimer));
+  bp.onclick = function () { try { window.print(); } catch (e) {} }; barre.appendChild(bp); R.appendChild(barre);
+  barreFiltre(R, D);
+  sectionRecherche(R, D);
+  var fp = FILTRE_RAPPORT.split(':');
+  R.appendChild(el('h2', {}, tr(RT.titre) + (fp[0] === 'R' ? ' : ' + fp[1] : (fp[0] === 'D' ? ' : ' + fp.slice(2).join(':') : ''))));
+  R.appendChild(el('p', { 'class': 'aide' }, tr(RT.genere) + ' ' + D.date + ', ' + N + ' ' + tr(RT.avis) + '.'));
+  // effectifs par District
+  var parD = {}, parP = {};
+  rows.forEach(function (r) {
+    var pv = r.province || provinceDe(r.region) || '?';
+    var k = pv + ' / ' + (r.region || '?') + ' / ' + (r.district || '?'); parD[k] = (parD[k] || 0) + 1; parP[pv] = (parP[pv] || 0) + 1;
+  });
+  var tabP = el('table', { 'class': 'tab', style: 'margin-bottom:10px' }); var thp = el('tr'); thp.appendChild(el('th', {}, tr(RT.province))); thp.appendChild(el('th', {}, tr(RT.nb))); tabP.appendChild(thp);
+  PROVINCES.map(function (p) { return p.code; }).concat(Object.keys(parP).filter(function (k) { return !PROVINCES.some(function (p) { return p.code === k; }); })).forEach(function (k) {
+    var tr_ = el('tr'); tr_.appendChild(el('td', {}, k)); tr_.appendChild(el('td', {}, String(parP[k] || 0))); tabP.appendChild(tr_);
+  });
+  R.appendChild(tabP);
+  var tab = el('table', { 'class': 'tab' }); var th = el('tr'); th.appendChild(el('th', {}, tr(RT.district))); th.appendChild(el('th', {}, tr(RT.nb))); tab.appendChild(th);
+  Object.keys(parD).sort().forEach(function (k) { var tr_ = el('tr'); tr_.appendChild(el('td', {}, k)); tr_.appendChild(el('td', {}, String(parD[k]))); tab.appendChild(tr_); });
+  R.appendChild(tab);
+  if (!FILTRE_RAPPORT && (N < 30 || Object.keys(parP).length < 3)) R.appendChild(el('p', { 'class': 'statut attente' }, tr(RT.attention)));
+  if (fp[0] === 'D') sectionFkDistrict(R, D, fp.slice(2).join(':'), fp[1], rows);
+  if (fp[0] === 'R') sectionFkRegion(R, D, fp[1]);
+  RAPPORT_PLAN.forEach(function (sec, i) {
+    R.appendChild(el('h2', { style: 'margin-top:30px' }, ROMAINS[i] + '. ' + tr(sec.titre)));
+    sec.sous.forEach(function (ss, j) {
+      if (ss.titre) R.appendChild(el('h3', { style: 'margin:18px 0 6px' }, (j + 1) + '. ' + tr(ss.titre)));
+      (ss.choix || []).forEach(function (id) { if (defs[id]) R.appendChild(blocStat(defs[id], rows)); });
+      var carteT = el('div', { 'class': 'carte' }); var vide = true;
+      carteT.appendChild(el('h4', { style: 'margin:0 0 4px;font-size:16px' }, tr(RT.textes)));
+      (ss.textes || []).forEach(function (id) {
+        var it = rows.filter(function (r) { return r[id] && String(r[id]).trim(); }).map(function (r) { return etiquette(r) + r[id]; });
+        if (it.length) { vide = false; carteT.appendChild(listeTextes(tr(titreTexte(id)) + ' (' + it.length + ')', it)); }
+      });
+      if (ss.props) {
+        var pr = [];
+        rows.forEach(function (r) { [1, 2, 3].forEach(function (k) { var t = r[ss.props + '_P' + k]; if (t) pr.push(etiquette(r) + k + ') ' + t + (r[ss.props + '_P' + k + '_valeur'] ? ' (' + r[ss.props + '_P' + k + '_valeur'] + ')' : '') + (r[ss.props + '_P' + k + '_qui'] ? ' : ' + r[ss.props + '_P' + k + '_qui'] : '')); }); });
+        if (pr.length) { vide = false; carteT.appendChild(listeTextes(tr(RT.props) + ' (' + pr.length + ')', pr)); }
+      }
+      if (!vide) R.appendChild(carteT);
+    });
+  });
+  // Resolutions des commissions
+  var com = D.commissions || [];
+  R.appendChild(el('h2', { style: 'margin-top:30px' }, ROMAINS[RAPPORT_PLAN.length] + '. ' + tr(RT.commissions)));
+  if (!com.length) R.appendChild(el('p', { 'class': 'aide' }, tr(RT.aucun)));
+  var parC = {}; com.forEach(function (c) { (parC[c.commission] = parC[c.commission] || []).push(c); });
+  Object.keys(parC).forEach(function (k) {
+    var carte = el('div', { 'class': 'carte' }); carte.appendChild(el('h4', { style: 'margin:0 0 6px' }, k));
+    var ol = el('ol', { style: 'margin:0;padding-left:22px' });
+    parC[k].forEach(function (c) { ol.appendChild(el('li', { style: 'margin:4px 0' }, c.resolution + (c.adoption ? ' (' + c.adoption + ')' : '') + (c.rubrique ? ' [' + c.rubrique + ']' : '') + (c.date_seance ? ', ' + c.date_seance : ''))); });
+    carte.appendChild(ol); R.appendChild(carte);
+  });
+  // Desaccords et remarques
+  var dv = rows.filter(function (r) { return r.desaccord || r.remarque; }).map(function (r) { return etiquette(r) + [r.desaccord, r.remarque].filter(Boolean).join(' / '); });
+  com.forEach(function (c) { if (c.divergences && c.n_resolution === '1') dv.push('[' + c.commission + '] ' + c.divergences); });
+  R.appendChild(el('h2', { style: 'margin-top:30px' }, ROMAINS[RAPPORT_PLAN.length + 1] + '. ' + tr(RT.divergences)));
+  if (dv.length) R.appendChild(listeTextes(tr(RT.divergences) + ' (' + dv.length + ')', dv)); else R.appendChild(el('p', { 'class': 'aide' }, tr(RT.aucun)));
+  R.appendChild(el('p', { 'class': 'aide', style: 'margin-top:24px' }, tr(RT.methode)));
+}
+
+/* ===== Fehin-kevitra de District et references (v6) ===== */
+var CODES_DISTRICTS = {
+  'Antsiranana I': 'ANT1', 'Antsiranana II': 'ANT2', 'Ambilobe': 'AMBL', 'Ambanja': 'AMBJ', 'Nosy Be': 'NB',
+  'Sambava': 'SAMB', 'Antalaha': 'ATLH', 'Vohémar': 'VOH', 'Andapa': 'ANDP',
+  'Mahajanga I': 'MJG1', 'Mahajanga II': 'MJG2', 'Marovoay': 'MRVY', 'Ambato-Boeny': 'ABBN', 'Mitsinjo': 'MTSJ', 'Soalala': 'SLL',
+  'Antsohihy': 'ATSH', 'Analalava': 'ANLV', 'Bealanana': 'BLNN', 'Befandriana Avaratra': 'BFDR', 'Mandritsara': 'MDTS', 'Mampikony': 'MPKN', 'Port-Bergé (Boriziny)': 'PBG',
+  'Maevatanana': 'MVTN', 'Tsaratanana': 'TSRT', 'Kandreho': 'KDRH',
+  'Maintirano': 'MTRN', 'Antsalova': 'ATSL', 'Besalampy': 'BSLP', 'Morafenobe': 'MRFB', 'Ambatomainty': 'ABMT',
+  'Toamasina I': 'TMS1', 'Toamasina II': 'TMS2', 'Vohibinany (Brickaville)': 'VHBN', 'Vatomandry': 'VTMD', 'Mahanoro': 'MHNR', 'Marolambo': 'MRLB', 'Antanambao Manampotsy': 'ATBM',
+  'Fenoarivo Atsinanana': 'FNRV', 'Soanierana Ivongo': 'SNIV', 'Vavatenina': 'VVTN', 'Nosy Boraha (Sainte-Marie)': 'NSBR',
+  'Maroantsetra': 'MRTS', 'Mananara Avaratra': 'MNNR',
+  'Ambatondrazaka': 'ABDZ', 'Amparafaravola': 'APFV', 'Andilamena': 'ADLM', "Anosibe An'ala": 'ASBA', 'Moramanga': 'MRMG'
+};
+var AXES_FK = [
+  { code: 'A1', titre: { mg: "Tantara sy Jeografia", fr: "Histoire et géographie" } },
+  { code: 'A2', titre: { mg: "Fampandrosoana sy Sosialy", fr: "Développement et social" } },
+  { code: 'A3', titre: { mg: "Politika", fr: "Politique" } }
+];
+var FT = {
+  filtre: { mg: "Asehoy ny hevitry ny", fr: "Afficher les avis de" },
+  tous: { mg: "Faritra Avaratra manontolo", fr: "Tout l'Inter-région Nord" },
+  region_tout: { mg: "Faritra iray manontolo", fr: "toute la Région" },
+  fk_titre: { mg: "Fehin-kevitry ny Distrikan'i", fr: "Fehin-kevitra du District de" },
+  fk_valide: { mg: "Soso-kevitra voamarina sy voatondro laharana", fr: "Propositions validées et référencées" },
+  fk_aucun: { mg: "Mbola tsy misy soso-kevitra voamarina ho an'ity Distrika ity.", fr: "Aucune proposition validée pour ce District." },
+  fk_prep: { mg: "Fanomanana : soso-kevitra azo raisina", fr: "Préparation : propositions candidates" },
+  fk_prep_aide: { mg: "Fidio ireo soso-kevitra neken'ny ankamaroan'ny fivorian'ny Distrika, ahitsio raha ilaina ny fehezanteny, ary tsindrio ny bokotra. Ny laharana omena dia tsy miova intsony.", fr: "Cochez les propositions adoptées à la majorité par la réunion de District, corrigez la formulation si besoin, puis validez. Les références attribuées ne changent plus." },
+  fk_valider: { mg: "Hamarino ary omeo laharana", fr: "Valider et attribuer les références" },
+  fk_confirmer: { mg: "Tsindrio indray hanamafisana", fr: "Cliquez encore pour confirmer" },
+  fk_cours: { mg: "Eo am-panomezana laharana...", fr: "Attribution des références..." },
+  fk_ok: { mg: "Voatondro laharana ireo soso-kevitra.", fr: "Références attribuées." },
+  fk_ko: { mg: "Tsy nety : jereo ny tambajotra ary andramo indray.", fr: "Échec : vérifiez le réseau et réessayez." },
+  fk_rien: { mg: "Tsy misy soso-kevitra voafidy.", fr: "Aucune proposition cochée." },
+  fk_deja: { mg: "efa voamarina", fr: "déjà validée" },
+  fk_imprimer: { mg: "Pirinty ny Fehin-kevitry ny Distrika", fr: "Imprimer le Fehin-kevitra du District" },
+  origine: { mg: "Fiaviana", fr: "Origine" },
+  statut: { mg: "Toerana", fr: "Statut" },
+  avis_ind: { mg: "soso-kevitra tsirairay", fr: "proposition individuelle" }
+};
+
+function axeDeQuestion(id) { if (/^A1_/.test(id)) return 'A1'; if (/^A2_|^F[1-5]_/.test(id)) return 'A2'; return 'A3'; }
+function rubriqueDe(id) {
+  var m = /^(F\d)_/.exec(id); if (m) { var rb = toutesRubriques().filter(function (x) { return x.code === m[1]; })[0]; return rb ? rb.titre : { mg: id, fr: id }; }
+  var a = /^A(\d)_/.exec(id); return a ? AXES[+a[1] - 1].titre : { mg: id, fr: id };
+}
+
+function candidatsDistrict(rows) {
+  var c = [], vus = {};
+  function ajouter(x) { var k = x.axe + '|' + x.texte.trim().toLowerCase(); if (!x.texte.trim() || vus[k]) return; vus[k] = 1; c.push(x); }
+  var defs = defsParId();
+  // 1) options en tete des questions a choix
+  Object.keys(defs).forEach(function (id) {
+    var d = defs[id]; var rep = rows.filter(function (r) { return r[id]; }); var n = rep.length; if (!n) return;
+    var cpt = {}; rep.forEach(function (r) { String(r[id]).split('; ').forEach(function (l) { cpt[l] = (cpt[l] || 0) + 1; }); });
+    var opts = optionsCompletes(d).filter(function (o) { return o[0] !== 'hafa' && o[0] !== 'sans_avis'; });
+    var max = 0; opts.forEach(function (o) { max = Math.max(max, cpt[o[1].fr] || 0); }); if (!max) return;
+    opts.filter(function (o) { return (cpt[o[1].fr] || 0) === max; }).forEach(function (o) {
+      ajouter({ axe: axeDeQuestion(id), rubrique: tr(rubriqueDe(id)), texte: (/^F/.test(id) ? tr(rubriqueDe(id)) : tr(d.q)) + ' : ' + tr(o[1]), origine: max + '/' + n });
+    });
+  });
+  // 2) propositions ecrites
+  rows.forEach(function (r) {
+    ['A1', 'A2', 'A3'].forEach(function (ax) { [1, 2, 3].forEach(function (k) {
+      var t = r[ax + '_P' + k]; if (t) ajouter({ axe: ax, rubrique: tr(AXES[+ax.charAt(1) - 1].titre), texte: t + (r[ax + '_P' + k + '_valeur'] ? ' (' + r[ax + '_P' + k + '_valeur'] + ')' : ''), origine: tr(FT.avis_ind) });
+    }); });
+    toutesRubriques().forEach(function (rb) { var t = r[rb.code + '_texte']; if (t) ajouter({ axe: axeDeQuestion(rb.code + '_'), rubrique: tr(rb.titre), texte: t, origine: tr(FT.avis_ind) }); });
+  });
+  return c;
+}
+
+function sectionFkDistrict(R, D, district, region, rows) {
+  var code = CODES_DISTRICTS[district] || '';
+  var reg = (D.registre || []).filter(function (x) { return x.district === district && x.niveau === 'Distrika'; });
+  // Fehin-kevitra valide (imprimable)
+  var bloc = el('div', { id: 'fk-voamarina' });
+  bloc.appendChild(el('h2', { style: 'margin-top:30px' }, tr(FT.fk_titre) + ' ' + district));
+  bloc.appendChild(el('p', { 'class': 'aide' }, (region ? region + ', ' : '') + tr(FT.fk_valide) + ' (' + reg.length + ')'));
+  if (!reg.length) bloc.appendChild(el('p', { 'class': 'aide' }, tr(FT.fk_aucun)));
+  AXES_FK.forEach(function (ax) {
+    var l = reg.filter(function (x) { return x.axe === ax.code; }); if (!l.length) return;
+    bloc.appendChild(el('h3', { style: 'margin:16px 0 6px' }, tr(ax.titre)));
+    var tab = el('table', { 'class': 'tab' }); var th = el('tr');
+    ['Ref.', tr({ mg: 'Soso-kevitra', fr: 'Proposition' }), tr(FT.origine), tr(FT.statut)].forEach(function (h) { th.appendChild(el('th', {}, h)); }); tab.appendChild(th);
+    l.forEach(function (x) { var tr_ = el('tr'); [x.ref, x.texte, x.origine, x.statut].forEach(function (v) { tr_.appendChild(el('td', {}, v || '')); }); tab.appendChild(tr_); });
+    bloc.appendChild(tab);
+  });
+  if (reg.length) {
+    var bi = el('button', { type: 'button', 'class': 'secondaire sans-impression', style: 'margin-top:10px;padding:8px 14px;border-radius:8px;border:none' }, tr(FT.fk_imprimer));
+    bi.onclick = function () { document.body.classList.add('imprimer-fk'); try { window.print(); } catch (e) {} setTimeout(function () { document.body.classList.remove('imprimer-fk'); }, 500); };
+    bloc.appendChild(bi);
+  }
+  R.appendChild(bloc);
+  // Preparation : candidats a valider
+  var prep = el('div', { 'class': 'carte sans-impression', style: 'margin-top:18px' });
+  prep.appendChild(el('h3', { style: 'margin:0 0 6px' }, tr(FT.fk_prep)));
+  prep.appendChild(el('p', { 'class': 'aide' }, tr(FT.fk_prep_aide)));
+  var deja = {}; reg.forEach(function (x) { deja[x.axe + '|' + String(x.texte).trim().toLowerCase()] = x.ref; });
+  var cands = candidatsDistrict(rows);
+  var lignes = [];
+  AXES_FK.forEach(function (ax) {
+    var l = cands.filter(function (x) { return x.axe === ax.code; }); if (!l.length) return;
+    prep.appendChild(el('h4', { style: 'margin:14px 0 4px' }, tr(ax.titre)));
+    l.forEach(function (x) {
+      var ref = deja[x.axe + '|' + x.texte.trim().toLowerCase()];
+      var ligne = el('div', { style: 'border-top:1px solid #eee;padding:8px 0' });
+      var lab = el('label', { style: 'font-weight:normal;display:flex;gap:8px;align-items:flex-start;margin:0' });
+      var cb = el('input', { type: 'checkbox', style: 'width:22px;height:22px;margin-top:4px' }); if (ref) cb.disabled = true;
+      var ta = el('textarea', { style: 'min-height:48px;font-size:16px' }); ta.value = x.texte; hauteurAuto(ta);
+      lab.appendChild(cb); lab.appendChild(ta); ligne.appendChild(lab);
+      ligne.appendChild(el('p', { 'class': 'aide', style: 'margin:2px 0 0 30px' }, x.rubrique + ', ' + x.origine + (ref ? ', ' + tr(FT.fk_deja) + ' : ' + ref : '')));
+      prep.appendChild(ligne); lignes.push({ cb: cb, ta: ta, x: x });
+    });
+  });
+  var st = el('div', { 'class': 'statut cache' });
+  var bv = el('button', { type: 'button', 'class': 'gros primaire', style: 'width:100%;margin-top:12px' }, tr(FT.fk_valider));
+  var arme = false;
+  bv.onclick = function () {
+    var items = lignes.filter(function (l) { return l.cb.checked && !l.cb.disabled && l.ta.value.trim(); }).map(function (l) { return { axe: l.x.axe, rubrique: l.x.rubrique, texte: l.ta.value.trim(), origine: l.x.origine }; });
+    st.classList.remove('cache');
+    if (!items.length) { st.className = 'statut ko'; st.textContent = tr(FT.fk_rien); return; }
+    if (!arme) { arme = true; bv.textContent = tr(FT.fk_confirmer) + ' (' + items.length + ')'; return; }
+    if (!serveurDisponible() || !code) { st.className = 'statut ko'; st.textContent = tr(FT.fk_ko); return; }
+    bv.disabled = true; st.className = 'statut attente'; st.textContent = tr(FT.fk_cours);
+    google.script.run.withSuccessHandler(function (res) {
+      if (!res || !res.ok) { bv.disabled = false; arme = false; bv.textContent = tr(FT.fk_valider); st.className = 'statut ko'; st.textContent = tr(FT.fk_ko); return; }
+      D.registre = (D.registre || []).concat(res.lignes); construireRapport(D);
+    }).withFailureHandler(function () { bv.disabled = false; arme = false; bv.textContent = tr(FT.fk_valider); st.className = 'statut ko'; st.textContent = tr(FT.fk_ko); })
+      .validerDistrict(D.cle, { code: code, district: district, region: region, province: provinceDe(region), items: items });
+  };
+  prep.appendChild(bv); prep.appendChild(st);
+  R.appendChild(prep);
+}
+
+var FILTRE_RAPPORT = '';
+function barreFiltre(R, D) {
+  var bloc = el('div', { 'class': 'sans-impression', style: 'margin:4px 0 12px' });
+  bloc.appendChild(el('label', { 'for': 'filtre-rapport' }, tr(FT.filtre)));
+  var sel = el('select', { id: 'filtre-rapport' });
+  sel.appendChild(el('option', { value: '' }, tr(FT.tous)));
+  PROVINCES.forEach(function (p) {
+    Object.keys(p.regions).forEach(function (r) {
+      var g = el('optgroup'); g.setAttribute('label', r + ' (' + p.code + ')');
+      g.appendChild(el('option', { value: 'R:' + r }, r + ' : ' + tr(FT.region_tout)));
+      p.regions[r].forEach(function (d) { g.appendChild(el('option', { value: 'D:' + r + ':' + d }, d)); });
+      sel.appendChild(g);
+    });
+  });
+  sel.value = FILTRE_RAPPORT;
+  sel.onchange = function () { FILTRE_RAPPORT = sel.value; construireRapport(D); window.scrollTo(0, 0); };
+  bloc.appendChild(sel); R.appendChild(bloc);
+}
+function filtrerLignes(rows) {
+  if (!FILTRE_RAPPORT) return rows;
+  var p = FILTRE_RAPPORT.split(':');
+  if (p[0] === 'R') return rows.filter(function (r) { return r.region === p[1]; });
+  return rows.filter(function (r) { return r.region === p[1] && r.district === p.slice(2).join(':'); });
+}
+
+/* ===== Fehin-kevitra de Region, recherche de references (v7) ===== */
+var CODES_REGIONS = { 'DIANA': 'DIANA', 'SAVA': 'SAVA', 'Boeny': 'BOENY', 'Sofia': 'SOFIA', 'Betsiboka': 'BETSIBOKA', 'Melaky': 'MELAKY',
+  'Atsinanana': 'ATSINANANA', 'Analanjirofo': 'ANALANJIROFO', 'Ambatosoa': 'AMBATOSOA', 'Alaotra-Mangoro': 'ALAOTRA' };
+var GT = {
+  fk_titre: { mg: "Fehin-kevitry ny Faritra", fr: "Fehin-kevitra de la Région" },
+  valide: { mg: "Soso-kevitra voamarina sy voatondro laharana", fr: "Propositions validées et référencées" },
+  aucun: { mg: "Mbola tsy misy soso-kevitra voamarina ho an'ity Faritra ity.", fr: "Aucune proposition validée pour cette Région." },
+  prep: { mg: "Fanomanana : soso-kevitry ny Distrika", fr: "Préparation : propositions des Districts" },
+  aide: { mg: "Ho an'ny soso-kevitra tsirairay : fidio raha raisina, atambatra amin'ny hafa, na esorina (miaraka amin'ny antony). Ny soso-kevitra atambatra dia omeo laharana iray ihany (1, 2, 3...) ary soraty indray mandeha ny fehezanteny iraisana.", fr: "Pour chaque proposition : retenir, fusionner avec d'autres, ou écarter (avec le motif). Les propositions à fusionner reçoivent le même numéro de groupe (1, 2, 3...), et le texte commun s'écrit une fois." },
+  aucun_d: { mg: "Mbola tsy misy Fehin-kevitry ny Distrika voamarina ato amin'ity Faritra ity.", fr: "Aucun Fehin-kevitra de District validé dans cette Région." },
+  choisir: { mg: "Tsy mbola voafidy", fr: "Pas encore traité" },
+  retenir: { mg: "Raisina", fr: "Retenir" },
+  fusionner: { mg: "Atambatra (vondrona)", fr: "Fusionner (groupe)" },
+  ecarter: { mg: "Esorina", fr: "Écarter" },
+  motif: { mg: "Antony nanesorana (tsy maintsy)", fr: "Motif de l'écart (obligatoire)" },
+  groupe: { mg: "Vondrona", fr: "Groupe" },
+  texte_groupe: { mg: "Fehezanteny iraisan'ny vondrona", fr: "Texte commun du groupe" },
+  valider: { mg: "Hamarino ary omeo laharana", fr: "Valider et attribuer les références" },
+  confirmer: { mg: "Tsindrio indray hanamafisana", fr: "Cliquez encore pour confirmer" },
+  manque_motif: { mg: "Misy soso-kevitra esorina tsy misy antony.", fr: "Une proposition écartée n'a pas de motif." },
+  manque_texte: { mg: "Misy vondrona tsy misy fehezanteny.", fr: "Un groupe n'a pas de texte commun." },
+  axes_melanges: { mg: "Ny vondrona iray dia tsy maintsy ao anaty lohahevitra iray ihany.", fr: "Un groupe ne peut mélanger deux axes." },
+  rien: { mg: "Tsy misy soso-kevitra voafidy.", fr: "Aucune proposition traitée." },
+  deja: { mg: "efa voavaly", fr: "déjà traitée" },
+  imprimer: { mg: "Pirinty ny Fehin-kevitry ny Faritra", fr: "Imprimer le Fehin-kevitra de la Région" },
+  recherche: { mg: "Hitady laharana", fr: "Rechercher une référence" },
+  recherche_aide: { mg: "Ohatra : NB-A3-02. Asehony ny fiaviany sy izay nanjo azy.", fr: "Exemple : NB-A3-02. Affiche son origine et ce qu'elle est devenue." },
+  introuvable: { mg: "Tsy hita io laharana io.", fr: "Référence introuvable." },
+  devenue: { mg: "Lasa", fr: "Devenue" },
+  vient_de: { mg: "Avy amin'ny", fr: "Issue de" },
+  district: { mg: "Distrika", fr: "District" },
+  motif_col: { mg: "Antony", fr: "Motif" }
+};
+
+function hauteurAuto(ta) { function f() { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; } ta.addEventListener('input', f); setTimeout(f, 0); }
+
+function tableRegistre(liste, colonnes) {
+  var tab = el('table', { 'class': 'tab' }); var th = el('tr');
+  colonnes.forEach(function (c) { th.appendChild(el('th', {}, c[0])); }); tab.appendChild(th);
+  liste.forEach(function (x) { var tr_ = el('tr'); colonnes.forEach(function (c) { tr_.appendChild(el('td', {}, c[1](x) || '')); }); tab.appendChild(tr_); });
+  return tab;
+}
+
+function sectionFkRegion(R, D, region) {
+  var code = CODES_REGIONS[region] || '';
+  var reg = D.registre || [];
+  var regionales = reg.filter(function (x) { return x.niveau === 'Faritra' && x.region === region; });
+  var bloc = el('div', { id: 'fk-voamarina' });
+  bloc.appendChild(el('h2', { style: 'margin-top:30px' }, tr(GT.fk_titre) + ' ' + region));
+  bloc.appendChild(el('p', { 'class': 'aide' }, (provinceDe(region) || '') + ', ' + tr(GT.valide) + ' (' + regionales.length + ')'));
+  if (!regionales.length) bloc.appendChild(el('p', { 'class': 'aide' }, tr(GT.aucun)));
+  AXES_FK.forEach(function (ax) {
+    var l = regionales.filter(function (x) { return x.axe === ax.code; }); if (!l.length) return;
+    bloc.appendChild(el('h3', { style: 'margin:16px 0 6px' }, tr(ax.titre)));
+    bloc.appendChild(tableRegistre(l, [['Ref.', function (x) { return x.ref; }], [tr({ mg: 'Soso-kevitra', fr: 'Proposition' }), function (x) { return x.texte; }], [tr(FT.origine), function (x) { return x.parents; }], [tr(FT.statut), function (x) { return x.statut; }]]));
+  });
+  var ecartees = reg.filter(function (x) { return x.niveau === 'Distrika' && x.region === region && /^Nesorina/.test(x.statut || ''); });
+  if (ecartees.length) {
+    bloc.appendChild(el('h3', { style: 'margin:16px 0 6px' }, tr({ mg: 'Soso-kevitra nesorina', fr: 'Propositions écartées' }) + ' (' + ecartees.length + ')'));
+    bloc.appendChild(tableRegistre(ecartees, [['Ref.', function (x) { return x.ref; }], [tr({ mg: 'Soso-kevitra', fr: 'Proposition' }), function (x) { return x.texte; }], [tr(GT.motif_col), function (x) { return x.motif; }], [tr(FT.statut), function (x) { return x.statut + ' (' + x.date_statut + ')'; }]]));
+  }
+  if (regionales.length || ecartees.length) {
+    var bi = el('button', { type: 'button', 'class': 'secondaire sans-impression', style: 'margin-top:10px;padding:8px 14px;border-radius:8px;border:none' }, tr(GT.imprimer));
+    bi.onclick = function () { document.body.classList.add('imprimer-fk'); try { window.print(); } catch (e) {} setTimeout(function () { document.body.classList.remove('imprimer-fk'); }, 500); };
+    bloc.appendChild(bi);
+  }
+  R.appendChild(bloc);
+
+  // Preparation
+  var prep = el('div', { 'class': 'carte sans-impression', style: 'margin-top:18px' });
+  prep.appendChild(el('h3', { style: 'margin:0 0 6px' }, tr(GT.prep)));
+  var dist = reg.filter(function (x) { return x.niveau === 'Distrika' && x.region === region; });
+  if (!dist.length) { prep.appendChild(el('p', { 'class': 'aide' }, tr(GT.aucun_d))); R.appendChild(prep); return; }
+  prep.appendChild(el('p', { 'class': 'aide' }, tr(GT.aide)));
+  var lignes = [];
+  AXES_FK.forEach(function (ax) {
+    var l = dist.filter(function (x) { return x.axe === ax.code; }); if (!l.length) return;
+    prep.appendChild(el('h4', { style: 'margin:14px 0 4px' }, tr(ax.titre)));
+    l.forEach(function (x) {
+      var traite = x.statut && x.statut !== "Noraisin'ny Distrika";
+      var ligne = el('div', { style: 'border-top:1px solid #eee;padding:8px 0' });
+      ligne.appendChild(el('p', { style: 'margin:0' }, x.ref + ' (' + x.district + ') : ' + x.texte));
+      if (traite) { ligne.appendChild(el('p', { 'class': 'aide', style: 'margin:2px 0 0' }, tr(GT.deja) + ' : ' + x.statut)); prep.appendChild(ligne); return; }
+      var sel = el('select', { style: 'margin-top:6px' });
+      [['', tr(GT.choisir)], ['retenir', tr(GT.retenir)], ['fusionner', tr(GT.fusionner)], ['ecarter', tr(GT.ecarter)]].forEach(function (o) { sel.appendChild(el('option', { value: o[0] }, o[1])); });
+      var grp = el('select', { 'class': 'cache', style: 'margin-top:6px' }); for (var g = 1; g <= 9; g++) grp.appendChild(el('option', { value: String(g) }, tr(GT.groupe) + ' ' + g));
+      var ta = el('textarea', { 'class': 'cache', style: 'min-height:44px;font-size:16px;margin-top:6px' }); ta.value = x.texte; hauteurAuto(ta);
+      var motif = el('input', { type: 'text', 'class': 'cache', placeholder: tr(GT.motif), style: 'margin-top:6px' });
+      sel.onchange = function () {
+        ta.classList.toggle('cache', sel.value !== 'retenir'); grp.classList.toggle('cache', sel.value !== 'fusionner');
+        motif.classList.toggle('cache', sel.value !== 'ecarter'); majGroupes();
+      };
+      grp.onchange = majGroupes;
+      ligne.appendChild(sel); ligne.appendChild(grp); ligne.appendChild(ta); ligne.appendChild(motif);
+      prep.appendChild(ligne); lignes.push({ x: x, sel: sel, grp: grp, ta: ta, motif: motif });
+    });
+  });
+  var zoneG = el('div'); prep.appendChild(zoneG); var textesG = {};
+  function majGroupes() {
+    var g = {}; lignes.forEach(function (l) { if (l.sel.value === 'fusionner') (g[l.grp.value] = g[l.grp.value] || []).push(l.x); });
+    Object.keys(textesG).forEach(function (k) { textesG[k] = textesG[k].ta ? { val: textesG[k].ta.value, edite: textesG[k].edite } : textesG[k]; });
+    zoneG.innerHTML = '';
+    Object.keys(g).sort().forEach(function (k) {
+      var c = el('div', { 'class': 'carte', style: 'margin-top:10px;background:#f7faf8' });
+      c.appendChild(el('h4', { style: 'margin:0 0 4px' }, tr(GT.groupe) + ' ' + k + ' : ' + g[k].map(function (x) { return x.ref; }).join(' + ')));
+      var ta = el('textarea', { placeholder: tr(GT.texte_groupe), style: 'min-height:44px;font-size:16px' });
+      var edite = !!(textesG[k] && textesG[k].edite);
+      ta.value = edite ? textesG[k].val : g[k].map(function (x) { return x.texte; }).join(' ; '); hauteurAuto(ta);
+      var o = { ta: ta, val: ta.value, edite: edite }; ta.addEventListener('input', function () { o.edite = true; });
+      c.appendChild(ta); zoneG.appendChild(c); textesG[k] = o;
+    });
+  }
+  var st = el('div', { 'class': 'statut cache' });
+  var bv = el('button', { type: 'button', 'class': 'gros primaire', style: 'width:100%;margin-top:12px' }, tr(GT.valider));
+  var arme = false;
+  function ko(m) { st.className = 'statut ko'; st.textContent = m; arme = false; bv.disabled = false; bv.textContent = tr(GT.valider); }
+  bv.onclick = function () {
+    st.classList.remove('cache');
+    var props = [], rejets = [], groupes = {};
+    for (var i = 0; i < lignes.length; i++) {
+      var l = lignes[i];
+      if (l.sel.value === 'retenir') { if (!l.ta.value.trim()) return ko(tr(GT.manque_texte)); props.push({ axe: l.x.axe, rubrique: l.x.rubrique, texte: l.ta.value.trim(), parents: [l.x.ref], textes_parents: [l.x.texte] }); }
+      if (l.sel.value === 'ecarter') { if (!l.motif.value.trim()) return ko(tr(GT.manque_motif)); rejets.push({ ref: l.x.ref, motif: l.motif.value.trim() }); }
+      if (l.sel.value === 'fusionner') (groupes[l.grp.value] = groupes[l.grp.value] || []).push(l.x);
+    }
+    var ks = Object.keys(groupes).sort();
+    for (var j = 0; j < ks.length; j++) {
+      var mb = groupes[ks[j]]; var t = textesG[ks[j]] && textesG[ks[j]].ta ? textesG[ks[j]].ta.value.trim() : '';
+      if (!t) return ko(tr(GT.manque_texte));
+      if (mb.some(function (x) { return x.axe !== mb[0].axe; })) return ko(tr(GT.axes_melanges));
+      props.push({ axe: mb[0].axe, rubrique: mb[0].rubrique, texte: t, parents: mb.map(function (x) { return x.ref; }), textes_parents: mb.map(function (x) { return x.texte; }) });
+    }
+    if (!props.length && !rejets.length) { st.className = 'statut ko'; st.textContent = tr(GT.rien); return; }
+    if (!arme) { arme = true; bv.textContent = tr(GT.confirmer) + ' (' + (props.length + rejets.length) + ')'; return; }
+    if (!serveurDisponible() || !code) return ko(tr(FT.fk_ko));
+    bv.disabled = true; st.className = 'statut attente'; st.textContent = tr(FT.fk_cours);
+    google.script.run.withSuccessHandler(function (res) {
+      if (!res || !res.ok) return ko(tr(FT.fk_ko));
+      D.registre = res.registre; construireRapport(D);
+    }).withFailureHandler(function () { ko(tr(FT.fk_ko)); })
+      .validerRegion(D.cle, { code: code, region: region, province: provinceDe(region), propositions: props, rejets: rejets });
+  };
+  prep.appendChild(bv); prep.appendChild(st);
+  R.appendChild(prep);
+}
+
+function sectionRecherche(R, D) {
+  var reg = D.registre || []; if (!reg.length) return;
+  var c = el('div', { 'class': 'carte sans-impression', style: 'margin-top:14px' });
+  c.appendChild(el('label', { 'for': 'cherche-ref' }, tr(GT.recherche)));
+  c.appendChild(el('p', { 'class': 'aide', style: 'margin:0 0 6px' }, tr(GT.recherche_aide)));
+  var inp = el('input', { type: 'text', id: 'cherche-ref', autocomplete: 'off', style: 'text-transform:uppercase' });
+  var res = el('div');
+  inp.oninput = function () {
+    res.innerHTML = ''; var q = inp.value.trim().toUpperCase(); if (q.length < 4) return;
+    var x = reg.filter(function (r) { return String(r.ref).toUpperCase() === q; })[0];
+    if (!x) { res.appendChild(el('p', { 'class': 'aide' }, tr(GT.introuvable))); return; }
+    var bl = el('div', { style: 'margin-top:8px' });
+    bl.appendChild(el('p', { style: 'margin:0;font-weight:bold' }, x.ref + ' : ' + x.texte));
+    bl.appendChild(el('p', { 'class': 'aide', style: 'margin:2px 0' }, [x.niveau, x.district || x.region, x.statut, x.date_statut, x.instance].filter(Boolean).join(', ') + (x.motif ? ' (' + tr(GT.motif_col) + ' : ' + x.motif + ')' : '')));
+    if (x.parents) bl.appendChild(el('p', { 'class': 'aide', style: 'margin:2px 0' }, tr(GT.vient_de) + ' : ' + x.parents + (x.origine ? ' [' + x.origine + ']' : '')));
+    else if (x.origine) bl.appendChild(el('p', { 'class': 'aide', style: 'margin:2px 0' }, tr(FT.origine) + ' : ' + x.origine));
+    reg.filter(function (r) { return String(r.parents || '').split(' + ').indexOf(x.ref) >= 0; }).forEach(function (e) {
+      bl.appendChild(el('p', { 'class': 'aide', style: 'margin:2px 0' }, tr(GT.devenue) + ' : ' + e.ref + ' (' + e.statut + ', ' + e.date_statut + ') : ' + e.texte));
+    });
+    res.appendChild(bl);
+  };
+  c.appendChild(inp); c.appendChild(res); R.appendChild(c);
+}
+
+/* ===== Mode commission ===== */
+var COMMISSIONS = [
+  ['tantara', { mg: "Tantara sy Jeografia", fr: "Histoire et géographie" }],
+  ['fampandrosoana', { mg: "Fampandrosoana sy sosialy", fr: "Développement et social" }],
+  ['politika', { mg: "Politika sy fitantanana", fr: "Politique et gouvernance" }]
+];
+var ADOPTIONS = [['consensus', { mg: "Marimaritra iraisana", fr: "Consensus" }], ['majorite', { mg: "Maro an'isa", fr: "Majorité" }], ['divergence', { mg: "Tsy nitovy hevitra", fr: "Sans accord" }]];
+var cRes = [];
+function rubriquesCommission() {
+  var l = [['histoire', { mg: "Tantara sy jeografia", fr: "Histoire et géographie" }], ['coutume', { mg: "Rafitra ara-drazana", fr: "Structures coutumières" }]];
+  toutesRubriques().forEach(function (r) { l.push([r.code, r.titre]); });
+  return l;
+}
+function cDessiner() {
+  var c = document.getElementById('c-res'); c.innerHTML = '';
+  cRes.forEach(function (x, i) {
+    var carte = el('div', { 'class': 'carte prop' });
+    var tete = el('div', { 'class': 'tete' }); tete.appendChild(el('span', {}, tr('c_res') + ' ' + (i + 1)));
+    var sup = el('button', { type: 'button' }, tr('supprimer')); sup.onclick = function () { cLire(); cRes.splice(i, 1); cDessiner(); };
+    var sp = el('span'); sp.appendChild(sup); tete.appendChild(sp); carte.appendChild(tete);
+    var ta = el('textarea', { 'data-c': 'texte' }); ta.value = x.texte || ''; carte.appendChild(ta);
+    carte.appendChild(el('label', {}, tr('c_rubrique')));
+    var sel = el('select', { 'data-c': 'rubrique' }); sel.appendChild(el('option', { value: '' }, tr('choisir')));
+    rubriquesCommission().forEach(function (o) { sel.appendChild(el('option', { value: o[0] }, tr(o[1]))); }); sel.value = x.rubrique || ''; carte.appendChild(sel);
+    carte.appendChild(el('label', {}, tr('c_adoption')));
+    var sel2 = el('select', { 'data-c': 'adoption' }); sel2.appendChild(el('option', { value: '' }, tr('choisir')));
+    ADOPTIONS.forEach(function (o) { sel2.appendChild(el('option', { value: o[0] }, tr(o[1]))); }); sel2.value = x.adoption || ''; carte.appendChild(sel2);
+    c.appendChild(carte);
+  });
+}
+function cLire() { document.querySelectorAll('#c-res .prop').forEach(function (carte, i) { carte.querySelectorAll('[data-c]').forEach(function (f) { cRes[i][f.getAttribute('data-c')] = f.value; }); }); }
+function cAjouter() { cLire(); cRes.push({ texte: '', rubrique: '', adoption: '' }); cDessiner(); }
+function cRemplirCommissions() {
+  var sel = document.getElementById('c_commission'); var garde = sel.value; sel.innerHTML = '';
+  sel.appendChild(el('option', { value: '' }, tr('choisir')));
+  COMMISSIONS.forEach(function (o) { sel.appendChild(el('option', { value: o[0] }, tr(o[1]))); }); sel.value = garde;
+}
+function cEnvoyer() {
+  cLire();
+  var res = cRes.filter(function (x) { return (x.texte || '').trim(); });
+  var ok = document.getElementById('c_commission').value && document.getElementById('c_date').value.trim() && document.getElementById('c_rapporteur').value.trim() && res.length;
+  document.getElementById('c-err').classList.toggle('cache', !!ok); if (!ok) return;
+  var id = 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  var comm = document.getElementById('c_commission').value;
+  var c = { _type: 'commission', id: id, recu: id.slice(-6).toUpperCase(), commission: libelle(COMMISSIONS, comm), date_seance: document.getElementById('c_date').value,
+    lieu: document.getElementById('c_lieu').value, nb_participants: document.getElementById('c_nb').value, rapporteur: document.getElementById('c_rapporteur').value,
+    telephone: document.getElementById('c_tel').value, divergences: document.getElementById('c_divergences').value,
+    resolutions: res.map(function (x) { return { texte: x.texte, rubrique: x.rubrique ? libelle(rubriquesCommission(), x.rubrique) : '', adoption: x.adoption ? libelle(ADOPTIONS, x.adoption) : '' }; }) };
+  var file = lireStockage(CLE_FILE, []); file.push(c); ecrireStockage(CLE_FILE, file);
+  document.getElementById('c-saisie').classList.add('cache'); document.getElementById('c-merci').classList.remove('cache');
+  document.getElementById('c-recu').textContent = c.recu; window.scrollTo(0, 0);
+  var st = document.getElementById('c-statut'); st.className = 'statut attente'; st.textContent = tr('envoi_cours');
+  viderFile(function () { var reste = lireStockage(CLE_FILE, []).some(function (x) { return x.id === c.id; }); st.className = 'statut ' + (reste ? 'attente' : 'ok'); st.textContent = tr(reste ? 'envoi_attente' : 'envoi_ok'); });
+}
+function cNouveau() {
+  cRes = [{ texte: '', rubrique: '', adoption: '' }, { texte: '', rubrique: '', adoption: '' }, { texte: '', rubrique: '', adoption: '' }];
+  document.getElementById('c_divergences').value = ''; cDessiner();
+  document.getElementById('c-merci').classList.add('cache'); document.getElementById('c-saisie').classList.remove('cache'); window.scrollTo(0, 0);
+}
+
+/* ===== Etat ===== */
+var CLE_BROUILLON = 'sages_nord_brouillon_v2';
+var CLE_FILE = 'sages_nord_file_v1';
+var NB_ETAPES = 10;
+function parcoursEtapes() { return valeurRadio('parcours') === 'complement' ? [0, 1, 5, 6, 8] : [0, 1, 2, 3, 4, 5, 6, 7, 8]; }
+var langue = 'mg';
+var etape = 0;
+var props = { A1: [], A2: [], A3: [] };
+var pats = [];
+
+function tr(k) { var o = (typeof k === 'string') ? T[k] : k; return o ? (o[langue] || o.fr) : k; }
+function lireStockage(cle, defaut) { try { var v = localStorage.getItem(cle); return v ? JSON.parse(v) : defaut; } catch (e) { return defaut; } }
+function ecrireStockage(cle, v) { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (e) {} }
+function el(tag, attrs, texte) { var e = document.createElement(tag); if (attrs) for (var a in attrs) e.setAttribute(a, attrs[a]); if (texte !== undefined) e.textContent = texte; return e; }
+
+/* ===== Construction ===== */
+function construireChoix(idConteneur, liste, type, nom) {
+  var c = document.getElementById(idConteneur); c.innerHTML = '';
+  liste.forEach(function (o) {
+    var lab = el('label'); var inp = el('input', { type: type, name: nom, value: o[0] });
+    var sp = el('span'); sp.setAttribute('data-opt', JSON.stringify(o[1])); sp.textContent = tr(o[1]);
+    lab.appendChild(inp); lab.appendChild(sp); c.appendChild(lab);
+  });
+}
+
+function construireAxes() {
+  AXES.forEach(function (axe, i) {
+    var s = document.getElementById('axe-' + (i + 1)); s.innerHTML = '';
+    var h = el('h2'); h.setAttribute('data-opt', JSON.stringify(axe.titre)); s.appendChild(h);
+    var aide = el('p', { 'class': 'aide', 'data-t': 'regle_1' }); s.appendChild(aide);
+    axe.q.forEach(function (q, j) {
+      var carte = el('div', { 'class': 'carte' });
+      var lab = el('label', { 'for': axe.code + '_Q' + (j + 1) });
+      lab.setAttribute('data-opt', JSON.stringify({ mg: (j + 1) + '. ' + q.mg, fr: (j + 1) + '. ' + q.fr }));
+      carte.appendChild(lab);
+      var cles = CHOIX_AXES[axe.code + '_Q' + (j + 1)];
+      if (cles) {
+        cles.forEach(function (d) { carte.appendChild(blocChoix(d)); });
+        carte.appendChild(el('label', { 'data-t': 'fanazavana', 'for': axe.code + '_Q' + (j + 1), style: 'font-weight:normal;color:#5B6170' }));
+        carte.appendChild(el('textarea', { id: axe.code + '_Q' + (j + 1), style: 'min-height:60px' }));
+      } else carte.appendChild(el('textarea', { id: axe.code + '_Q' + (j + 1) }));
+      s.appendChild(carte);
+    });
+    s.appendChild(el('h2', { 'data-t': 'props_titre', style: 'margin-top:24px' }));
+    s.appendChild(el('p', { 'class': 'aide', 'data-t': 'props_aide' }));
+    s.appendChild(el('div', { id: 'props-' + axe.code }));
+    var b = el('button', { type: 'button', 'class': 'ajout', id: 'ajout-' + axe.code, 'data-t': 'prop_ajout' });
+    b.onclick = function () { lireProps(axe.code); props[axe.code].push({ t: '', v: '', q: '' }); dessinerProps(axe.code); sauver(); };
+    s.appendChild(b);
+  });
+}
+
+function dessinerProps(code) {
+  var c = document.getElementById('props-' + code); c.innerHTML = '';
+  if (!props[code].length) props[code].push({ t: '', v: '', q: '' });
+  props[code].forEach(function (p, i) {
+    var carte = el('div', { 'class': 'carte prop' });
+    var tete = el('div', { 'class': 'tete' });
+    tete.appendChild(el('span', {}, tr('prop') + ' ' + (i + 1)));
+    var boutons = el('span');
+    if (i > 0) { var up = el('button', { type: 'button' }, '↑'); up.onclick = function () { deplacer(code, i, -1); }; boutons.appendChild(up); }
+    if (i < props[code].length - 1) { var dn = el('button', { type: 'button' }, '↓'); dn.onclick = function () { deplacer(code, i, 1); }; boutons.appendChild(dn); }
+    var sup = el('button', { type: 'button' }, tr('supprimer')); sup.onclick = function () { lireProps(code); props[code].splice(i, 1); dessinerProps(code); sauver(); }; boutons.appendChild(sup);
+    tete.appendChild(boutons); carte.appendChild(tete);
+    [['t', 'prop_texte', 'textarea'], ['v', 'prop_valeur', 'input'], ['q', 'prop_qui', 'input']].forEach(function (f) {
+      carte.appendChild(el('label', {}, tr(f[1])));
+      var champ = f[2] === 'textarea' ? el('textarea', { 'data-p': f[0] }) : el('input', { type: 'text', 'data-p': f[0] });
+      champ.value = p[f[0]] || ''; champ.oninput = function () { lireProps(code); sauver(); };
+      carte.appendChild(champ);
+    });
+    c.appendChild(carte);
+  });
+  document.getElementById('ajout-' + code).style.display = props[code].length >= 3 ? 'none' : '';
+}
+
+function lireProps(code) {
+  var cartes = document.querySelectorAll('#props-' + code + ' .prop');
+  cartes.forEach(function (carte, i) {
+    if (!props[code][i]) return;
+    carte.querySelectorAll('[data-p]').forEach(function (champ) { props[code][i][champ.getAttribute('data-p')] = champ.value; });
+  });
+}
+
+function deplacer(code, i, sens) {
+  lireProps(code); var a = props[code]; var tmp = a[i]; a[i] = a[i + sens]; a[i + sens] = tmp; dessinerProps(code); sauver();
+}
+
+function ajouterPatrimoine() { lirePats(); pats.push({ n: '', d: '', p: '', tr: '', df: '' }); dessinerPats(); sauver(); }
+
+function dessinerPats() {
+  var c = document.getElementById('patrimoine'); c.innerHTML = '';
+  pats.forEach(function (p, i) {
+    var carte = el('div', { 'class': 'carte prop', 'data-pat': i });
+    var tete = el('div', { 'class': 'tete' }); tete.appendChild(el('span', {}, tr('pat') + ' ' + (i + 1)));
+    var sup = el('button', { type: 'button' }, tr('supprimer')); sup.onclick = function () { lirePats(); pats.splice(i, 1); dessinerPats(); sauver(); };
+    var sp = el('span'); sp.appendChild(sup); tete.appendChild(sp); carte.appendChild(tete);
+    [['n', 'pat_nom'], ['d', 'pat_desc'], ['p', 'pat_proprio']].forEach(function (f) {
+      carte.appendChild(el('label', {}, tr(f[1])));
+      var champ = el('input', { type: 'text', 'data-k': f[0] }); champ.value = p[f[0]] || ''; champ.oninput = function () { lirePats(); sauver(); };
+      carte.appendChild(champ);
+    });
+    [['tr', 'pat_transp', OPTIONS.oui_non], ['df', 'pat_diff', OPTIONS.diffusion]].forEach(function (f) {
+      carte.appendChild(el('label', {}, tr(f[1])));
+      var ch = el('div', { 'class': 'choix' });
+      f[2].forEach(function (o) {
+        var lab = el('label'); var inp = el('input', { type: 'radio', name: 'pat' + i + f[0], value: o[0], 'data-k': f[0] });
+        if (p[f[0]] === o[0]) { inp.checked = true; lab.className = 'coche'; }
+        inp.onchange = function () { lirePats(); sauver(); dessinerPats(); };
+        lab.appendChild(inp); lab.appendChild(el('span', {}, tr(o[1]))); ch.appendChild(lab);
+      });
+      carte.appendChild(ch);
+    });
+    c.appendChild(carte);
+  });
+  document.getElementById('ajout-pat').style.display = pats.length >= 3 ? 'none' : '';
+}
+
+function lirePats() {
+  document.querySelectorAll('[data-pat]').forEach(function (carte) {
+    var i = +carte.getAttribute('data-pat'); if (!pats[i]) return;
+    carte.querySelectorAll('input[type=text][data-k]').forEach(function (c) { pats[i][c.getAttribute('data-k')] = c.value; });
+    carte.querySelectorAll('input[type=radio][data-k]:checked').forEach(function (c) { pats[i][c.getAttribute('data-k')] = c.value; });
+  });
+}
+
+function remplirRegions() {
+  var sel = document.getElementById('region'); var garde = sel.value; sel.innerHTML = '';
+  sel.appendChild(el('option', { value: '' }, tr('choisir')));
+  PROVINCES.forEach(function (p) {
+    var g = el('optgroup'); g.setAttribute('label', tr(p.nom));
+    Object.keys(p.regions).forEach(function (r) { g.appendChild(el('option', { value: r }, r)); });
+    sel.appendChild(g);
+  });
+  sel.appendChild(el('option', { value: 'autre' }, tr('autre')));
+  sel.value = garde;
+}
+
+function remplirDistricts() {
+  var r = document.getElementById('region').value; var sel = document.getElementById('district'); var garde = sel.value; sel.innerHTML = '';
+  sel.appendChild(el('option', { value: '' }, tr('choisir')));
+  (REGIONS[r] || []).forEach(function (d) { sel.appendChild(el('option', { value: d }, d)); });
+  sel.appendChild(el('option', { value: 'autre' }, tr('autre')));
+  sel.value = garde; if (sel.value !== garde) sel.value = '';
+  majAutres();
+}
+
+function majAutres() {
+  document.getElementById('district_autre').classList.toggle('cache', document.getElementById('district').value !== 'autre');
+  document.getElementById('role_autre').classList.toggle('cache', valeurRadio('role') !== 'autre');
+  document.getElementById('saisi_par').classList.toggle('cache', valeurRadio('saisie_assistee') !== 'oui');
+  document.getElementById('bloc-recu-precedent').classList.toggle('cache', valeurRadio('parcours') !== 'complement');
+  document.querySelectorAll('.choix label').forEach(function (l) { var i = l.querySelector('input'); if (i) l.classList.toggle('coche', i.checked); });
+}
+
+function valeurRadio(nom) { var c = document.querySelector('input[name="' + nom + '"]:checked'); return c ? c.value : ''; }
+
+/* ===== Langue ===== */
+function changerLangue(l) {
+  lireProps('A1'); lireProps('A2'); lireProps('A3'); lirePats();
+  langue = l; document.documentElement.lang = l;
+  document.getElementById('btn-mg').classList.toggle('actif', l === 'mg');
+  document.getElementById('btn-fr').classList.toggle('actif', l === 'fr');
+  document.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = tr(e.getAttribute('data-t')); });
+  document.querySelectorAll('[data-opt]').forEach(function (e) { e.textContent = tr(JSON.parse(e.getAttribute('data-opt'))); });
+  document.querySelectorAll('[data-ph]').forEach(function (e) { e.placeholder = tr(e.getAttribute('data-ph')); });
+  remplirRegions(); remplirDistricts();
+  dessinerProps('A1'); dessinerProps('A2'); dessinerProps('A3'); dessinerPats();
+  cLire(); cRemplirCommissions(); cDessiner();
+  if (repriseEnCours()) proposerReprise();
+  if (MODE === 'rapport' && DONNEES) construireRapport(DONNEES);
+  majBoutons(); if (etape === 8) relecture();
+  sauver();
+}
+
+/* ===== Collecte ===== */
+var CHAMPS_SIMPLES = ['region', 'district', 'district_autre', 'commune', 'fokontany', 'nom', 'telephone', 'role_autre', 'saisi_par', 'desaccord', 'remarque', 'recu_precedent',
+  'A1_Q1', 'A1_Q2', 'A1_Q3', 'A1_Q4', 'A2_Q1', 'A2_Q2', 'A2_Q3', 'A2_Q4', 'A3_Q1', 'A3_Q2', 'A3_Q3', 'A3_Q4', 'A3_Q5'];
+var CHAMPS_RADIO = ['role', 'sexe', 'age', 'saisie_assistee', 'parcours'];
+
+function etatCourant() {
+  lireProps('A1'); lireProps('A2'); lireProps('A3'); lirePats();
+  var e = { etape: etape, langue: langue, props: props, pats: pats, consentement: document.getElementById('consentement').checked };
+  CHAMPS_SIMPLES.forEach(function (k) { e[k] = document.getElementById(k).value; });
+  CHAMPS_RADIO.forEach(function (k) { e[k] = valeurRadio(k); });
+  e.volets = lireVolets();
+  return e;
+}
+
+var codeBrouillon = '';
+function nouveauCode() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', c = ''; for (var i = 0; i < 8; i++) c += a.charAt(Math.floor(Math.random() * a.length)); return c; }
+function etatAvecCode() { var e = etatCourant(); e.code = codeBrouillon; return e; }
+function sauver() { ecrireStockage(CLE_BROUILLON, etatAvecCode()); programmerSauvegardeEnLigne(); }
+
+/* ===== Sauvegarde en ligne du brouillon ===== */
+var minuterieEnLigne = null, derniereEnvoyee = '';
+function programmerSauvegardeEnLigne(immediat) {
+  if (MODE !== 'participant' || etape < 1 || etape > 8) return;
+  if (minuterieEnLigne && !immediat) return; // au plus une sauvegarde toutes les 15 secondes pendant la frappe
+  clearTimeout(minuterieEnLigne);
+  minuterieEnLigne = setTimeout(function () { minuterieEnLigne = null; sauverEnLigne(); }, immediat ? 0 : 15000);
+}
+function sauverEnLigne() {
+  if (!serveurDisponible() || !codeBrouillon) return;
+  var e = etatAvecCode(); var t = JSON.stringify(e);
+  if (t === derniereEnvoyee) return;
+  google.script.run.withSuccessHandler(function (r) { if (r && r.ok) derniereEnvoyee = t; }).withFailureHandler(function () {}).sauverBrouillon(codeBrouillon, e);
+}
+function majCodeAffiche() {
+  var b = document.getElementById('bloc-code');
+  b.classList.toggle('cache', MODE !== 'participant' || etape < 1 || etape > 8 || !codeBrouillon);
+  document.getElementById('code-valeur').textContent = codeBrouillon ? codeBrouillon.slice(0, 4) + ' ' + codeBrouillon.slice(4) : '';
+}
+function reprendreParCode() {
+  var code = document.getElementById('code_saisi').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  var st = document.getElementById('code-statut'); st.classList.remove('cache');
+  if (code.length !== 8) { st.className = 'statut ko'; st.textContent = tr('code_introuvable'); return; }
+  if (!serveurDisponible()) { st.className = 'statut ko'; st.textContent = tr('code_reseau'); return; }
+  st.className = 'statut attente'; st.textContent = tr('code_cours');
+  google.script.run.withSuccessHandler(function (e) {
+    if (!e) { st.className = 'statut ko'; st.textContent = tr('code_introuvable'); return; }
+    st.className = 'statut cache';
+    appliquerEtat(e); codeBrouillon = e.code || code; derniereEnvoyee = '';
+    changerLangue(langue); majAutres(); afficher(); window.scrollTo(0, 0);
+  }).withFailureHandler(function () { st.className = 'statut ko'; st.textContent = tr('code_reseau'); }).lireBrouillon(code);
+}
+
+/* ===== Bandeau de reprise ===== */
+var etapeRetrouvee = 0;
+function proposerReprise() {
+  if (MODE !== 'participant' || etapeRetrouvee < 1) return;
+  var l = parcoursEtapes(); var rang = l.indexOf(etapeRetrouvee) + 1;
+  document.getElementById('reprise-detail').textContent = tr('reprise_etape') + ' ' + (rang > 0 ? rang : etapeRetrouvee) + ' / ' + l.length + '.';
+  document.getElementById('bandeau-reprise').classList.remove('cache');
+  afficher();
+}
+function repriseEnCours() { return !document.getElementById('bandeau-reprise').classList.contains('cache'); }
+function repriseContinuer() {
+  document.getElementById('bandeau-reprise').classList.add('cache');
+  afficher(); window.scrollTo(0, 0);
+}
+function repriseRecommencer() {
+  document.getElementById('bandeau-reprise').classList.add('cache');
+  if (serveurDisponible() && codeBrouillon) google.script.run.withFailureHandler(function () {}).supprimerBrouillon(codeBrouillon);
+  nouveau();
+}
+
+function restaurer() {
+  if (MODE !== 'participant') return;
+  var e = lireStockage(CLE_BROUILLON, null);
+  if (!e) { codeBrouillon = nouveauCode(); return; }
+  appliquerEtat(e);
+  codeBrouillon = e.code || nouveauCode();
+  etapeRetrouvee = etape;
+}
+
+function appliquerEtat(e) {
+  props = e.props || { A1: [], A2: [], A3: [] }; pats = e.pats || [];
+  document.querySelectorAll('input[type=radio], input[type=checkbox]').forEach(function (c) { c.checked = false; });
+  document.getElementById('consentement').checked = !!e.consentement;
+  document.getElementById('region').value = e.region || ''; remplirDistricts();
+  CHAMPS_SIMPLES.forEach(function (k) { if (e[k] !== undefined && k !== 'region') document.getElementById(k).value = e[k]; });
+  CHAMPS_RADIO.forEach(function (k) { var c = document.querySelector('input[name="' + k + '"][value="' + e[k] + '"]'); if (c) c.checked = true; });
+  if (e.volets) ecrireVolets(e.volets);
+  langue = e.langue || 'mg'; etape = e.etape || 0; if (etape > 8) etape = 0;
+}
+
+function construireReponse() {
+  var e = etatCourant(); var r = {};
+  r.id = 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  r.recu = r.id.slice(-6).toUpperCase();
+  r.langue = langue; r.horodatage_appareil = new Date().toISOString();
+  r.version = VERSION; r.parcours = e.parcours; r.recu_precedent = e.recu_precedent;
+  r.region = e.region; r.province = provinceDe(e.region); r.district = e.district === 'autre' ? e.district_autre : e.district;
+  ['commune', 'fokontany', 'nom', 'telephone', 'sexe', 'age', 'role', 'role_autre', 'saisie_assistee', 'saisi_par', 'desaccord', 'remarque'].forEach(function (k) { r[k] = e[k]; });
+  voletsVersReponse(r, e.volets);
+  if (e.parcours === 'complement') { r.patrimoine = ''; return r; }
+  AXES.forEach(function (axe) {
+    axe.q.forEach(function (q, j) { r[axe.code + '_Q' + (j + 1)] = e[axe.code + '_Q' + (j + 1)]; });
+    var liste = props[axe.code].filter(function (p) { return (p.t || '').trim(); });
+    liste.forEach(function (p, i) { r[axe.code + '_P' + (i + 1)] = p.t; r[axe.code + '_P' + (i + 1) + '_valeur'] = p.v; r[axe.code + '_P' + (i + 1) + '_qui'] = p.q; });
+  });
+  var lp = pats.filter(function (p) { return (p.n || '').trim(); });
+  r.patrimoine = lp.map(function (p, i) { return (i + 1) + ') ' + p.n + ' | ' + p.d + ' | ' + p.p + ' | transportable : ' + (p.tr || '?') + ' | diffusion : ' + (p.df || '?'); }).join('\n');
+  return r;
+}
+
+/* ===== Navigation ===== */
+function valider() {
+  if (etape === 0) { var ok0 = document.getElementById('consentement').checked && !!valeurRadio('parcours'); document.getElementById('err-0').classList.toggle('cache', ok0); return ok0; }
+  if (etape === 1) {
+    var d = document.getElementById('district').value; var dOk = d && (d !== 'autre' || document.getElementById('district_autre').value.trim());
+    var ok1 = document.getElementById('region').value && dOk && valeurRadio('role')
+      && (valeurRadio('role') !== 'autre' || document.getElementById('role_autre').value.trim());
+    document.getElementById('err-1').classList.toggle('cache', !!ok1); return !!ok1;
+  }
+  return true;
+}
+
+function aller(sens) {
+  if (sens > 0 && !valider()) return;
+  if (sens > 0 && etape === 8) { envoyer(); return; }
+  var l = parcoursEtapes(); var i = l.indexOf(etape); if (i < 0) i = 0;
+  etape = l[Math.max(0, Math.min(l.length - 1, i + sens))];
+  afficher(); window.scrollTo(0, 0); sauver();
+}
+
+function afficher() {
+  var masque = repriseEnCours();
+  document.querySelectorAll('.etape').forEach(function (s) { s.classList.toggle('visible', !masque && +s.getAttribute('data-etape') === etape); });
+  document.getElementById('progres').style.width = Math.round(etape / (NB_ETAPES - 1) * 100) + '%'; majBandeauProgres();
+  if (etape === 8) relecture();
+  majBoutons(); majCodeAffiche(); if (!repriseEnCours()) programmerSauvegardeEnLigne(true);
+}
+
+function majBoutons() {
+  document.getElementById('actions').style.display = (etape === 9 || MODE !== 'participant' || repriseEnCours()) ? 'none' : '';
+  document.getElementById('btn-retour').style.visibility = etape === 0 ? 'hidden' : 'visible';
+  document.getElementById('btn-suivant').textContent = tr(etape === 8 ? 'envoyer' : 'suivant');
+}
+
+function relecture() {
+  var r = construireReponse(); var dl = document.getElementById('relu'); dl.innerHTML = '';
+  function ligne(titre, val) { dl.appendChild(el('dt', {}, titre)); dl.appendChild(el('dd', {}, (val && String(val).trim()) ? val : tr('vide'))); }
+  ligne(tr('district'), [r.region, r.district, r.commune, r.fokontany].filter(Boolean).join(' / '));
+  AXES.forEach(function (axe) {
+    var props_ = [1, 2, 3].map(function (i) { return r[axe.code + '_P' + i] ? i + ') ' + r[axe.code + '_P' + i] : ''; }).filter(Boolean).join('\n');
+    if (r.parcours !== 'complement') ligne(tr(axe.titre), props_);
+  });
+  Object.keys(CHOIX_AXES).forEach(function (q) {
+    if (r.parcours === 'complement') return;
+    var parts = []; CHOIX_AXES[q].forEach(function (d) { if (r[d.id]) parts.push(r[d.id] + (r[d.id + '_hafa'] ? ' : ' + r[d.id + '_hafa'] : '')); });
+    if (parts.length) ligne(q.replace('_', ' '), parts.join('\n'));
+  });
+  toutesRubriques().forEach(function (rb) {
+    var parts = [];
+    rb.choix.forEach(function (d) { if (r[d.id]) parts.push(r[d.id] + (r[d.id + '_hafa'] ? ' : ' + r[d.id + '_hafa'] : '')); });
+    if (r[rb.code + '_texte']) parts.push(r[rb.code + '_texte']);
+    ligne(tr(rb.titre), parts.join('\n'));
+  });
+}
+
+/* ===== Envoi et file d'attente ===== */
+/* Bandeau compact : cache en descendant, visible en remontant */
+function majBandeauProgres() { var a = document.getElementById('progres'), b = document.getElementById('progres2'); if (a && b) b.style.width = a.style.width; }
+(function () {
+  var b = document.getElementById('bandeau'), h = document.querySelector('header'); if (!b || !h) return;
+  var img = h.querySelector('.entete img'); if (img) document.getElementById('bandeau-logo').src = img.src;
+  var dernier = window.pageYOffset || 0, cumul = 0;
+  window.addEventListener('scroll', function () {
+    var y = window.pageYOffset || 0, d = y - dernier; dernier = y;
+    if (y <= h.offsetHeight) { b.classList.remove('visible'); cumul = 0; return; }
+    if ((d < 0) !== (cumul < 0)) cumul = 0; cumul += d;
+    if (cumul < -12) { majBandeauProgres(); b.classList.add('visible'); }
+    else if (cumul > 12) b.classList.remove('visible');
+  }, { passive: true });
+})();
+function serveurDisponible() { return typeof google !== 'undefined' && google.script && google.script.run; }
+
+function envoyer() {
+  var r = construireReponse(); r.code_brouillon = codeBrouillon; clearTimeout(minuterieEnLigne); minuterieEnLigne = null;
+  var file = lireStockage(CLE_FILE, []); file.push(r); ecrireStockage(CLE_FILE, file);
+  try { localStorage.removeItem(CLE_BROUILLON); } catch (e) {}
+  etape = 9; afficher();
+  document.getElementById('recu').textContent = r.recu;
+  var st = document.getElementById('statut-envoi'); st.className = 'statut attente'; st.textContent = tr('envoi_cours');
+  viderFile(function (ok) {
+    var reste = lireStockage(CLE_FILE, []).some(function (x) { return x.id === r.id; });
+    st.className = 'statut ' + (reste ? 'attente' : 'ok'); st.textContent = tr(reste ? 'envoi_attente' : 'envoi_ok');
+  });
+}
+
+var envoiEnCours = false;
+function viderFile(fin) {
+  var file = lireStockage(CLE_FILE, []);
+  if (!file.length || envoiEnCours || !serveurDisponible()) { majFile(); if (fin) fin(false); return; }
+  envoiEnCours = true; var r = file[0];
+  google.script.run
+    .withSuccessHandler(function (res) {
+      envoiEnCours = false;
+      if (res && res.ok) { ecrireStockage(CLE_FILE, lireStockage(CLE_FILE, []).filter(function (x) { return x.id !== r.id; })); viderFile(fin); }
+      else { majFile(); if (fin) fin(false); }
+    })
+    .withFailureHandler(function () { envoiEnCours = false; majFile(); if (fin) fin(false); })
+    [r._type === 'commission' ? 'enregistrerCommission' : 'enregistrer'](r);
+}
+
+function majFile() {
+  var n = lireStockage(CLE_FILE, []).length; var b = document.getElementById('file-attente');
+  b.classList.toggle('cache', n === 0); b.textContent = n + ' ' + tr('attente_n');
+}
+
+function nouveau() {
+  props = { A1: [], A2: [], A3: [] }; pats = [];
+  document.querySelectorAll('input[type=text], input[type=tel], textarea').forEach(function (c) { c.value = ''; });
+  document.querySelectorAll('input[type=radio], input[type=checkbox]').forEach(function (c) { c.checked = false; });
+  document.getElementById('region').value = ''; remplirDistricts();
+  dessinerProps('A1'); dessinerProps('A2'); dessinerProps('A3'); dessinerPats();
+  codeBrouillon = nouveauCode(); derniereEnvoyee = ''; etapeRetrouvee = 0;
+  etape = 0; afficher(); majAutres(); window.scrollTo(0, 0); sauver();
+}
+
+/* ===== Demarrage ===== */
+construireChoix('role', OPTIONS.role, 'radio', 'role');
+construireChoix('sexe', OPTIONS.sexe, 'radio', 'sexe');
+construireChoix('age', OPTIONS.age, 'radio', 'age');
+construireChoix('saisie_assistee', OPTIONS.oui_non, 'radio', 'saisie_assistee');
+construireChoix('parcours', OPTIONS.parcours, 'radio', 'parcours');
+construireVolets();
+cRes = [{ texte: '', rubrique: '', adoption: '' }, { texte: '', rubrique: '', adoption: '' }, { texte: '', rubrique: '', adoption: '' }];
+construireAxes();
+remplirRegions();
+restaurer();
+document.getElementById('region').addEventListener('change', function () { remplirDistricts(); sauver(); });
+document.addEventListener('change', function () { majAutres(); sauver(); });
+document.addEventListener('input', function (ev) { if (!ev.target.hasAttribute('data-p') && !ev.target.hasAttribute('data-k')) sauver(); });
+changerLangue(langue);
+majAutres(); afficher(); proposerReprise();
+if (MODE === 'rapport') {
+  document.querySelectorAll('.etape').forEach(function (s) { s.classList.remove('visible'); s.style.display = 'none'; });
+  DONNEES = lireDonnees(); if (DONNEES) construireRapport(DONNEES);
+  document.getElementById('progres').style.width = '100%'; majBandeauProgres(); majBoutons();
+}
+if (MODE === 'commission') {
+  document.querySelectorAll('.etape').forEach(function (s) { s.classList.remove('visible'); s.style.display = 'none'; });
+  document.getElementById('c-saisie').classList.remove('cache'); document.getElementById('progres').style.width = '100%'; majBandeauProgres(); majBoutons();
+}
+setInterval(function () { viderFile(); }, 60000);
+window.addEventListener('online', function () { viderFile(); });
+viderFile();
+</script>
+</body>
+</html>
