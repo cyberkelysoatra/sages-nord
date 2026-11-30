@@ -159,6 +159,7 @@
   </div>
   <div class="carte" id="participation"></div>
   <p class="petit" data-t="note"></p>
+  <p class="petit"><a href="vote.html?mode=saisie" style="color:inherit" data-t="lien_rapporteur"></a></p>
 </main>
 <script>
 var PHASE = '%%PHASE%%'; if (PHASE.charAt(0) === '%') PHASE = 'district';
@@ -267,7 +268,9 @@ var T = {
   orig: { mg: "", fr: "(texte original en malagasy)" },
   aucun: { mg: "Tsy mbola misy.", fr: "Rien pour le moment." },
   reseau: { mg: "Tsy nisy valiny avy amin'ny serivisy. Andramo indray.", fr: "Pas de réponse du serveur. Réessayez." },
-  note: { mg: "Fanadihadiana ho an'ny solontena ity, tsy fanapahan-kevitra ofisialy.", fr: "Il s'agit d'une consultation, et non d'une décision officielle." }
+  note: { mg: "Fanadihadiana ho an'ny solontena ity, tsy fanapahan-kevitra ofisialy.", fr: "Il s'agit d'une consultation, et non d'une décision officielle." },
+  lien_rapporteur: { mg: "Mpitatitra aho", fr: "Je suis rapporteur" }
+
 };
 function t(k) { var o = T[k]; return o ? (o[LANG] || o.mg) : k; }
 function el(tag, attrs) {

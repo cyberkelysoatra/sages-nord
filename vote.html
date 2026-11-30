@@ -126,9 +126,21 @@
     <div id="v_axe"></div>
   </div>
 </section>
+<section id="rap_acces" class="cache">
+  <h2>Accès rapporteur / Fidirana ho an'ny mpitatitra</h2>
+  <p class="aide">Saisissez le code personnel que le comité vous a remis. / Soraty ny kaody nomena anao.</p>
+  <div class="carte">
+    <label class="champ" for="rap_code">Code rapporteur</label>
+    <input type="text" id="rap_code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:2px;font-size:20px">
+    <button type="button" class="gros" id="rap_entrer" onclick="entrerRapporteur()">Entrer / Hiditra</button>
+    <div id="rap_err" class="statut ko cache"></div>
+  </div>
+  <p class="aide"><a href="./">Retour à l'accueil / Hiverina any amin'ny fandraisana</a></p>
+</section>
 <section id="gestion" class="cache">
   <h2>Fehin-kevitra Avaratra : gestion du vote régional</h2>
   <p class="aide">Page réservée au comité et aux rapporteurs. Ne pas diffuser le lien. Le vote est une consultation des délégués, non une décision officielle.</p>
+  <p class="aide cache" id="rap_qui"></p>
   <div class="carte" id="ph_carte">
     <h3>Page d'accueil : phase en cours</h3>
     <p class="aide" id="ph_etat"></p>
@@ -155,14 +167,24 @@
     <div id="fe_msg" class="statut ok cache"></div>
   </div>
   <div class="carte" id="cs_carte">
-    <h3>Rapporteurs : lien de saisie des fiches provisoires</h3>
-    <p class="aide">Ce lien permet de saisir une fiche PROVISOIRE de District, et rien d'autre : ni résultats, ni codes, ni phase. Il ne remplace jamais une fiche signée. Pour l'invalider, créez une nouvelle clé.</p>
-    <textarea id="cs_lien" class="liste" readonly style="min-height:70px"></textarea>
-    <div class="ligne2">
-      <button type="button" class="gros sec" onclick="selectionner('cs_lien')">Sélectionner pour copier</button>
-      <button type="button" class="gros" onclick="nouvelleCleSaisie()">Créer une nouvelle clé</button>
-    </div>
+    <h3>Rapporteurs : codes d'accès personnels</h3>
+    <p class="aide">Chaque rapporteur reçoit son propre code. Sur la page d'accueil, il touche « Je suis rapporteur », saisit son code, puis ne peut saisir que la fiche PROVISOIRE des Districts qui lui sont attribués. Il ne voit ni résultats, ni codes, ni phase. Il ne remplace jamais une fiche signée. Un code révoqué cesse de fonctionner aussitôt.</p>
+    <label class="champ" for="cs_nom">Nom du rapporteur</label>
+    <input type="text" id="cs_nom" maxlength="80" autocomplete="off">
+    <label class="champ" for="cs_region">Région</label>
+    <select id="cs_region"></select>
+    <label class="champ"><input type="checkbox" id="cs_toute"> Toute la Région (rapporteur régional)</label>
+    <label class="champ" for="cs_district">Districts attribués (Ctrl + clic pour en choisir plusieurs)</label>
+    <select id="cs_district" multiple size="6"></select>
+    <button type="button" class="gros" onclick="creerRapporteur()">Créer le code</button>
     <div id="cs_msg" class="statut ok cache"></div>
+    <div id="cs_nouveau" class="cache">
+      <p class="aide">Message à envoyer au rapporteur (à copier) :</p>
+      <textarea id="cs_message" class="liste" readonly style="min-height:120px"></textarea>
+      <button type="button" class="gros sec" onclick="selectionner('cs_message')">Sélectionner pour copier</button>
+    </div>
+    <h4>Rapporteurs enregistrés</h4>
+    <div id="cs_liste"></div>
   </div>
   <div class="carte" id="zo_carte">
     <h3>Vote ouvert : contrôle de la position du votant</h3>
@@ -231,7 +253,7 @@
 </main>
 <script>
 var QS = new URLSearchParams(location.search); var MODE = QS.get('mode') === 'saisie' ? 'saisie' : 'vote';
-var CLE = MODE === 'saisie' ? (QS.get('cle') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40) : '';
+var CLE = '';
 var CODE_URL = (QS.get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 var BASE_LIEN = 'https://cyberkelysoatra.github.io/sages-nord/';
 var LANG = 'mg';
@@ -543,14 +565,46 @@ function fenetreRapide(action) {
     else enregistrerFenetre(versChamp(Math.min(w.debut_ms, now - 120000)), versChamp(now - 60000));
   });
 }
-function majCleSaisie(k) { $('cs_lien').value = k ? BASE_LIEN + '?mode=saisie&cle=' + k : 'Aucune clé créée : cliquez sur « Créer une nouvelle clé ».'; }
-function nouvelleCleSaisie() {
-  if (!confirm('Créer une nouvelle clé ? L\u2019ancien lien de saisie cessera de fonctionner.')) return;
-  srv('genererCleSaisie', [CLE], function (r) {
-    var m = $('cs_msg');
-    if (r && r.ok) { majCleSaisie(r.cle); m.className = 'statut ok'; m.textContent = 'Nouvelle clé créée. Envoyez ce lien aux rapporteurs.'; }
-    else { m.className = 'statut ko'; m.textContent = 'Échec.'; }
-  }, function () { var m = $('cs_msg'); m.className = 'statut ko'; m.textContent = 'Pas de réponse du serveur.'; });
+function remplirDistrictsCs() {
+  var s = $('cs_district'); s.innerHTML = '';
+  (REGIONS[$('cs_region').value] || []).forEach(function (d) { s.appendChild(el('option', { value: d, text: d })); });
+  s.disabled = $('cs_toute').checked;
+}
+function chargerRapporteurs() {
+  srv('listerRapporteurs', [CLE], function (r) {
+    var z = $('cs_liste'); z.innerHTML = '';
+    if (!r || !r.ok) return;
+    if (!r.liste.length) { z.appendChild(el('p', { class: 'aide', text: 'Aucun rapporteur enregistré.' })); return; }
+    var tb = el('table', { class: 'tab' }, el('tr', null, el('th', { text: 'Nom' }), el('th', { text: 'Région' }), el('th', { text: 'Districts' }), el('th', { text: 'Code' }), el('th', { text: 'État' }), el('th', { text: '' })));
+    r.liste.forEach(function (x) {
+      var btn = el('button', { type: 'button', class: 'gros sec', text: 'Révoquer' });
+      btn.addEventListener('click', function () { revoquerCode(x.code, x.nom); });
+      tb.appendChild(el('tr', null, el('td', { text: x.nom }), el('td', { text: x.region }), el('td', { text: x.districts[0] === '*' ? 'Toute la Région' : x.districts.join(', ') }),
+        el('td', { text: x.code }), el('td', { text: x.actif ? 'actif' : 'révoqué' }), el('td', null, x.actif ? btn : null)));
+    });
+    z.appendChild(tb);
+  });
+}
+function creerRapporteur() {
+  var m = $('cs_msg'); m.className = 'statut ko cache';
+  var nom = $('cs_nom').value.trim(), region = $('cs_region').value, districts;
+  if ($('cs_toute').checked) districts = '*';
+  else { districts = []; var o = $('cs_district').options; for (var i = 0; i < o.length; i++) if (o[i].selected) districts.push(o[i].value); }
+  if (nom.length < 2) { afficher('cs_msg', 'Indiquez le nom du rapporteur.'); m.className = 'statut ko'; return; }
+  if (districts !== '*' && !districts.length) { afficher('cs_msg', 'Choisissez au moins un District, ou cochez « Toute la Région ».'); m.className = 'statut ko'; return; }
+  srv('genererCodeRapporteur', [CLE, nom, region, districts], function (r) {
+    if (!r || !r.ok) { afficher('cs_msg', 'Échec : ' + ((r && r.erreur) || 'inconnu')); m.className = 'statut ko'; return; }
+    var portee = r.districts[0] === '*' ? 'tous les Districts de la Région ' + r.region : (r.districts.length > 1 ? 'les Districts : ' : 'le District : ') + r.districts.join(', ');
+    $('cs_message').value = 'Bonjour ' + r.nom + ', voici votre code d\u2019accès rapporteur : ' + r.code + '\nOuvrez ' + BASE_LIEN + ' , touchez « Je suis rapporteur » en bas de la page, puis saisissez ce code. Il vous permet de saisir la fiche provisoire pour ' + portee + '. Ne le transmettez à personne.';
+    $('cs_nouveau').classList.remove('cache');
+    m.className = 'statut ok'; afficher('cs_msg', 'Code créé pour ' + r.nom + ' : ' + r.code);
+    $('cs_nom').value = '';
+    chargerRapporteurs();
+  }, function () { afficher('cs_msg', 'Pas de réponse du serveur.'); m.className = 'statut ko'; });
+}
+function revoquerCode(code, nom) {
+  if (!confirm('Révoquer le code de ' + nom + ' ? Il cessera de fonctionner aussitôt.')) return;
+  srv('revoquerRapporteur', [CLE, code], function (r) { if (r && r.ok) chargerRapporteurs(); else alert('Échec.'); });
 }
 function majPhase(p) { $('ph_etat').textContent = 'Phase actuelle : ' + (p === 'region' ? 'RÉGION (le gros bouton de l\u2019accueil ouvre la saisie du code de vote)' : 'DISTRICT (le gros bouton de l\u2019accueil ouvre le questionnaire)') + '.'; }
 function fixerPhase(p) {
@@ -611,8 +665,9 @@ function envoyerFiche() {
     nb_presents: valeur('f_presents'), dont_sages: valeur('f_sages'), dont_jeunes: valeur('f_jeunes'), dont_femmes: valeur('f_femmes'), lien_scan: scan,
     remplacer: $('f_remplacer').checked, provisoire: MODE === 'saisie' || $('f_prov').checked, items: items };
   srv(MODE === 'saisie' ? 'ficheProvisoire' : 'enregistrerFiche', [CLE, payload], function (r) {
+    if (r && r.erreur === 'code' && MODE === 'saisie') { try { localStorage.removeItem('sages_rap_code'); } catch (e) {} montrerPorte('Votre code n\u2019est plus valable : demandez-en un nouveau au comité.'); return; }
     if (!r || !r.ok) {
-      afficher('f_err', !r ? 'Échec.' : r.erreur === 'deja' ? 'Une fiche est déjà saisie pour ce District (' + r.nb + ' lignes). Cochez « Remplacer » pour la remplacer.' : r.erreur === 'signee' ? 'Une fiche SIGNÉE est déjà enregistrée pour ce District : elle ne peut plus être remplacée ici.' : r.erreur === 'cle' ? 'Lien de saisie invalide ou périmé : demandez un nouveau lien au comité.' : 'Échec : ' + (r.erreur || 'inconnu'));
+      afficher('f_err', !r ? 'Échec.' : r.erreur === 'deja' ? 'Une fiche est déjà saisie pour ce District (' + r.nb + ' lignes). Cochez « Remplacer » pour la remplacer.' : r.erreur === 'signee' ? 'Une fiche SIGNÉE est déjà enregistrée pour ce District : elle ne peut plus être remplacée ici.' : (r.erreur === 'code' && MODE === 'saisie') ? 'Votre code n\u2019est plus valable : demandez-en un nouveau au comité.' : r.erreur === 'trop' ? 'Trop d\u2019essais : réessayez dans 10 minutes.' : r.erreur === 'district' ? 'Ce District ne fait pas partie de ceux qui vous sont attribués.' : 'Échec : ' + (r.erreur || 'inconnu'));
       return;
     }
     afficher('f_res', (r.provisoire ? 'Fiche PROVISOIRE enregistrée' : 'Fiche signée enregistrée') + '. Références : ' + r.lignes.map(function (l) { return l.ref; }).join(', ') + (r.remplace ? ' (ancienne saisie remplacée' + (r.refs_conservees ? ', ' + r.refs_conservees + ' proposition(s) gardent leur référence et leurs voix' : '') + ')' : ''));
@@ -646,21 +701,63 @@ function afficherResultats() {
     if (r.commentaires.length) { o.appendChild(el('h3', { text: 'Commentaires et désaccords' })); r.commentaires.forEach(function (x) { o.appendChild(el('p', { text: x.axe + ' · ' + x.district + ' : ' + x.texte })); }); }
   }, function () { afficher('r_err', 'Pas de réponse du serveur.'); });
 }
+/* ===== v14 : acces rapporteur par code personnel ===== */
+var RAP = null, SAISIE_PRETE = false;
+function montrerPorte(msg) {
+  $('gestion').classList.add('cache'); $('rap_acces').classList.remove('cache');
+  if (msg) afficher('rap_err', msg); else cacher('rap_err');
+  $('rap_entrer').disabled = false;
+}
+function entrerRapporteur() {
+  var c = $('rap_code').value.toUpperCase().replace(/\s/g, '');
+  if (!c) { afficher('rap_err', 'Saisissez votre code. / Soraty ny kaody.'); return; }
+  $('rap_entrer').disabled = true;
+  verifierCode(c, false);
+}
+function verifierCode(c, silencieux) {
+  srv('verifierRapporteur', [c], function (r) {
+    if (r && r.ok) { CLE = c; RAP = r; try { localStorage.setItem('sages_rap_code', c); } catch (e) {} ouvrirSaisie(); return; }
+    if (r && r.erreur === 'trop') { montrerPorte('Trop d\u2019essais. Réessayez dans 10 minutes. / Be loatra ny andrana. Andramo afaka 10 minitra.'); return; }
+    try { localStorage.removeItem('sages_rap_code'); } catch (e) {}
+    montrerPorte(silencieux ? 'Ce code n\u2019est plus valable. Demandez-en un nouveau au comité. / Tsy mande intsony ity kaody ity.' : 'Code incorrect. / Diso ny kaody.');
+  }, function () { montrerPorte('Pas de réponse du serveur : réessayez. / Tsy mamaly ny mpizara, andramo indray.'); });
+}
+function quitterSaisie() { try { localStorage.removeItem('sages_rap_code'); } catch (e) {} CLE = ''; RAP = null; $('rap_code').value = ''; montrerPorte(''); }
+function restreindreSaisie() {
+  var sr = $('f_region'); for (var i = sr.options.length - 1; i >= 0; i--) if (sr.options[i].value !== RAP.region) sr.remove(i);
+  sr.value = RAP.region; remplirDistricts('f_region', 'f_district');
+  if (RAP.districts[0] !== '*') {
+    var sd = $('f_district'); for (var j = sd.options.length - 1; j >= 0; j--) if (RAP.districts.indexOf(sd.options[j].value) < 0) sd.remove(j);
+  }
+}
+function ouvrirSaisie() {
+  $('rap_acces').classList.add('cache'); $('gestion').classList.remove('cache');
+  var portee = RAP.districts[0] === '*' ? 'toute la Région ' + RAP.region : RAP.districts.join(', ');
+  var q = $('rap_qui'); q.innerHTML = ''; q.classList.remove('cache');
+  q.appendChild(document.createTextNode('Connecté : ' + RAP.nom + ' (' + portee + '). '));
+  var lien = el('a', { href: '#', text: 'Changer de code / Hanova kaody' });
+  lien.addEventListener('click', function (e) { e.preventDefault(); quitterSaisie(); });
+  q.appendChild(lien);
+  if (SAISIE_PRETE) { restreindreSaisie(); return; }
+  SAISIE_PRETE = true;
+  var cartes = document.querySelectorAll('#gestion > .carte, #gestion > details');
+  for (var ci = 0; ci < cartes.length; ci++) { var tx = cartes[ci].textContent || ''; if (tx.indexOf('Saisir une fiche de contribution') < 0) cartes[ci].classList.add('cache'); }
+  $('gestion').querySelector('h2').textContent = 'Fiche provisoire de District : saisie par le rapporteur';
+  $('gestion').querySelector('p.aide').textContent = 'Fiche provisoire du District. Recopiez ce qui a été retenu à la réunion du District, en malagasy. Ce texte est marqué « provisoire » et sera remplacé par la fiche signée. Ne saisissez ni noms ni numéros de téléphone. / Taratasy vonjimaika ho an\u2019ny Distrika: soraty eto izay noraisina tamin\u2019ny fivoriana, amin\u2019ny teny malagasy. Hosoloina ny taratasy voasonia izany.';
+  var dts = $('gestion').querySelectorAll('details');
+  for (var di = 0; di < dts.length; di++) if ((dts[di].textContent || '').indexOf('Saisir une fiche de contribution') >= 0) { dts[di].classList.remove('cache'); dts[di].open = true; }
+  $('f_prov_l').classList.add('cache'); $('f_scan').parentNode.classList.add('cache');
+  remplirRegions('f_region');
+  $('f_region').onchange = function () { remplirDistricts('f_region', 'f_district'); restreindreSaisie(); };
+  restreindreSaisie();
+  construireFiche();
+}
 (function () {
   changerLangue(LANG);
   if (MODE === 'saisie') {
-    $('gestion').classList.remove('cache'); $('langues').classList.add('cache');
-    var cartes = document.querySelectorAll('#gestion > .carte, #gestion > details');
-    for (var ci = 0; ci < cartes.length; ci++) { var tx = cartes[ci].textContent || ''; if (tx.indexOf('Saisir une fiche de contribution') < 0) cartes[ci].classList.add('cache'); }
-    $('gestion').querySelector('h2').textContent = 'Fiche provisoire de District : saisie par le rapporteur';
-    $('gestion').querySelector('p.aide').textContent = 'Fiche provisoire du District. Recopiez ce qui a été retenu à la réunion du District, en malagasy. Ce texte est marqué « provisoire » et sera remplacé par la fiche signée. Ne saisissez ni noms ni numéros de téléphone. / Taratasy vonjimaika ho an\u2019ny Distrika: soraty eto izay noraisina tamin\u2019ny fivoriana, amin\u2019ny teny malagasy. Hosoloina ny taratasy voasonia izany.';
-    var det = $('gestion').querySelector('details'); var dts = $('gestion').querySelectorAll('details');
-    for (var di = 0; di < dts.length; di++) if ((dts[di].textContent || '').indexOf('Saisir une fiche de contribution') >= 0) { dts[di].classList.remove('cache'); dts[di].open = true; }
-    $('f_prov_l').classList.add('cache'); $('f_scan').parentNode.classList.add('cache');
-    ['f_region'].forEach(remplirRegions);
-    $('f_region').onchange = function () { remplirDistricts('f_region', 'f_district'); };
-    remplirDistricts('f_region', 'f_district');
-    construireFiche();
+    $('langues').classList.add('cache');
+    var stock = ''; try { stock = localStorage.getItem('sages_rap_code') || ''; } catch (e) {}
+    if (stock) verifierCode(stock, true); else montrerPorte('');
   } else if (MODE === 'gestion') {
     $('gestion').classList.remove('cache'); $('langues').classList.add('cache');
     ['c_region', 'f_region', 'r_region'].forEach(remplirRegions);
@@ -671,7 +768,9 @@ function afficherResultats() {
     srv('lirePhase', [CLE], function (r) { if (r && r.ok) majPhase(r.phase); });
     srv('lireZone', [CLE], function (r) { if (r && r.ok) majZone(r.mode); });
     srv('lireFenetre', [CLE], function (r) { if (r && r.ok) majFenetre(r); });
-    srv('lireCleSaisie', [CLE], function (r) { if (r && r.ok) majCleSaisie(r.cle); });
+    remplirRegions('cs_region'); remplirDistrictsCs();
+    $('cs_region').onchange = remplirDistrictsCs; $('cs_toute').onchange = remplirDistrictsCs;
+    chargerRapporteurs();
   } else {
     remplirRegions('o_region'); remplirDistricts('o_region', 'o_district');
     $('o_region').onchange = function () { remplirDistricts('o_region', 'o_district'); };
